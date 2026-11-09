@@ -143,6 +143,7 @@ start_demo.bat showcase                                                         
 | `core/agent_dispatch.py`、`core/agent_urgency.py` | 按岗位调查、紧急程度智能体 |
 | `core/agent_team.py` | 串行团队（openJiuwen HandoffTeam，作对照） |
 | `scripts/scale_test.py` | 员工规模测试 |
+| `core/finetune.py`、`scripts/export_finetune.py`、`scripts/train_lora.py` | 本地模型微调：导出人工审核记录为训练数据、LoRA / QLoRA 训练（管线已就绪，尚未用真实数据训练） |
 | `core/policy.py`、`core/knowledge.py`、`data/knowledge/` | 推送规程、设备—部件知识库 |
 | `scripts/eval_hard_cases.py`、`data/synthetic/hard_cases*.json`、`data/eval/` | 困难工单评测与结果 |
 | `scripts/make_blind_review.py`、`scripts/score_blind_review.py`、`data/blind_review/` | 专工盲评表、答案键与计分 |
@@ -157,6 +158,22 @@ start_demo.bat showcase                                                         
 | `tests/`、`frontend-vue/tests/` | 后端功能与浏览器流程测试 |
 
 `POST /predict` 返回推送结果，可传显式 `profile` 或只传 `user_id`（使用该用户的行为画像）；`POST /behaviors` 上报行为；`GET /users/{id}/profile` 读取画像；`POST /push/run` 批量重新推送；`GET /orders` 返回工单、历史与当前人工审核结果；`POST /predictions/{id}/feedback` 保存确认/修正。前端通过同源 `/api` 别名访问。详见 [API](docs/api.md)、[推理](docs/inference.md)、[SQLite](docs/sqlite.md)、[模拟数据](data/synthetic/README.md)。
+
+## 本地模型微调（可选）
+
+试点积累了专工审核记录后，可以用它们微调厂内部署的开源模型，再通过 `LLM_BASE_URL` 接入，代码不改。目前仓库里只有模拟数据，没有训练过，训练脚本遇到模拟数据默认拒绝运行。
+
+```powershell
+# 1. 导出训练数据（默认排除评测题和规则模拟的审核记录）
+.\.jiuwen-venv\Scripts\python.exe scripts\export_finetune.py --db data\demo.sqlite3 --out data\finetune
+# 2. 只检查数据（不需要 torch）
+.\.jiuwen-venv\Scripts\python.exe scripts\train_lora.py --data data\finetune --dry-run
+# 3. 在有 GPU 的单独环境中训练（12 GB 显存可用 --load-4bit 训练 7B 模型）
+pip install -r requirements-finetune.txt
+python scripts/train_lora.py --data data/finetune --base Qwen/Qwen2.5-7B-Instruct --out runs/lora-v1 --load-4bit
+```
+
+说明见《技术落地可行性方案》“本地模型微调”一节。
 
 ## 验证
 

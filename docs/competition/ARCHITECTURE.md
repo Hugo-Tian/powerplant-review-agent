@@ -30,6 +30,7 @@
 | 按岗位调查 | `core/agent_dispatch.py` | 每个岗位一个 ReActAgent 并行，判断本机组 / 其他机组的本岗位人员“必须推送 / 可作参考 / 不推送”，代码展开到每个人，找出漏推、多推 | 一条工单一次，调查次数不随人数增长；见图 2 |
 | 值班长 | `core/agent_shift.py` | 一个 ReActAgent 读一个班次的全部工单，找出同机组同设备接连出问题、重复录入、应升级的工单和交接班提醒 | 只给建议；工单须在本班次内，分组发现须同一机组，证据须来自调用过的工具 |
 | token 用量 | `core/usage.py` | 每次调查记录模型服务返回的输入 / 输出 / 缓存命中 token | 只记实数，不估算 |
+| 微调数据与训练 | `core/finetune.py`、`scripts/export_finetune.py`、`scripts/train_lora.py` | 把人工审核过的记录导出为微调样本（工单理解、推送判断两类），LoRA / QLoRA 训练本地模型 | 默认排除评测题和规则模拟的审核；有模拟数据时拒绝训练；管线已就绪，尚未用真实数据训练 |
 | 串行团队（对照） | `core/agent_team.py` | openJiuwen HandoffTeam：理解 → 调查 → 复核 | 保留作对照；见图 3 |
 | 反馈学习 | `core/learning.py` | 按岗位拟合四维权重（SLSQP，权重和为 1）、画像建议、一致性指标 | 只产生建议；批准接口是唯一生效途径 |
 | 存储 | `core/sqlite_store.py` | 工单、推送历史、反馈、行为、画像、智能体调查记录、设置历史、大模型缓存 | 推送结果只追加；人工修改不覆盖模型输出 |
@@ -120,5 +121,6 @@
 | 文本与学习 | jieba、scikit-learn（TF-IDF）、SciPy（SLSQP） | 标签提取、相似检索、权重拟合 |
 | 存储 | SQLite | 单文件数据库，演示与小规模部署 |
 | 前端 | Vue 3、Vite | 工作台界面 |
-| 测试 | unittest（64 个后端用例，含用本地假模型驱动 openJiuwen 的端到端测试）、Playwright | 回归与界面测试 |
+| 测试 | unittest（75 个后端用例，含用本地假模型驱动 openJiuwen 的端到端测试）、Playwright | 回归与界面测试 |
+| 微调（可选） | transformers、PEFT（LoRA / QLoRA） | 本地模型微调；单独的环境，需要 GPU |
 | 评测 | `scripts/eval_hard_cases.py`、`scripts/scale_test.py`、`scripts/make_blind_review.py`、`scripts/score_blind_review.py` | 困难工单评测、员工规模测试、专工盲评 |

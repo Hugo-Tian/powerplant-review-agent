@@ -14,27 +14,30 @@
 5. Salton G, Buckley C. Term-weighting approaches in automatic text retrieval. Information Processing & Management, 1988, 24(5): 513–523.（TF-IDF 标签提取与相似工单检索）
 6. Kraft D. A software package for sequential quadratic programming. DFVLR-FB 88-28, 1988.（SLSQP，按岗位拟合四维权重）
 7. Cohen J. A coefficient of agreement for nominal scales. Educational and Psychological Measurement, 1960, 20(1): 37–46.（专工盲评中专工之间一致程度的 kappa 系数）
+8. Hu E J, Shen Y, Wallis P, et al. LoRA: Low-Rank Adaptation of Large Language Models. ICLR 2022. arXiv:2106.09685.（本地模型微调）
+9. Dettmers T, Pagnoni A, Holtzman A, Zettlemoyer L. QLoRA: Efficient Finetuning of Quantized LLMs. NeurIPS 2023. arXiv:2305.14314.（显存不足时的 4 位量化微调）
 
 ## 三、行业规定
 
-8. 《电力监控系统安全防护规定》，国家发展和改革委员会令 2014 年第 14 号。（部署位置：管理信息大区，不接入生产控制大区）
+10. 《电力监控系统安全防护规定》，国家发展和改革委员会令 2014 年第 14 号。（部署位置：管理信息大区，不接入生产控制大区）
 
 ## 四、软件与服务
 
-9. Pedregosa F, et al. Scikit-learn: Machine Learning in Python. Journal of Machine Learning Research, 2011, 12: 2825–2830.
-10. Virtanen P, et al. SciPy 1.0: Fundamental Algorithms for Scientific Computing in Python. Nature Methods, 2020, 17: 261–272.
-11. jieba 中文分词：https://github.com/fxsjy/jieba
-12. FastAPI：https://fastapi.tiangolo.com
-13. Vue.js：https://vuejs.org
-14. SQLite：https://sqlite.org
-15. Playwright：https://playwright.dev
-16. DeepSeek API 文档：https://api-docs.deepseek.com
+11. Pedregosa F, et al. Scikit-learn: Machine Learning in Python. Journal of Machine Learning Research, 2011, 12: 2825–2830.
+12. Virtanen P, et al. SciPy 1.0: Fundamental Algorithms for Scientific Computing in Python. Nature Methods, 2020, 17: 261–272.
+13. jieba 中文分词：https://github.com/fxsjy/jieba
+14. FastAPI：https://fastapi.tiangolo.com
+15. Vue.js：https://vuejs.org
+16. SQLite：https://sqlite.org
+17. Playwright：https://playwright.dev
+18. DeepSeek API 文档：https://api-docs.deepseek.com
+19. Hugging Face Transformers：https://github.com/huggingface/transformers ；PEFT：https://github.com/huggingface/peft
 
 第三方软件许可见仓库根目录 `THIRD_PARTY_NOTICES.md`。
 
 ## 五、作者既有工作
 
-17. 田贵恒.《电厂工单数据智能推送模型研究与实现》. 本科毕业设计论文, 2026.（标签提取、四维评分 v1、行为画像公式与原系统来源于此，不申报为本次贡献，见《既有基础与新增贡献说明》）
+20. 田贵恒.《电厂工单数据智能推送模型研究与实现》. 本科毕业设计论文, 2026.（标签提取、四维评分 v1、行为画像公式与原系统来源于此，不申报为本次贡献，见《既有基础与新增贡献说明》）
 
 ## 六、本作品内的配套文档
 
@@ -42,7 +45,7 @@
 |---|---|
 | 需求与场景分析 | 用户、痛点、功能与非功能需求、典型场景 |
 | 系统架构说明 | 架构图、模块、智能体与护栏、数据流、技术栈 |
-| 技术落地可行性方案 | 部署、对接、试点计划、成本、风险 |
+| 技术落地可行性方案 | 部署、本地模型微调、对接、试点计划、成本、风险 |
 | 创意亮点说明 | 九个亮点及其证据 |
 | 界面原型与示意 | 实际运行截图与用户路径 |
 | 数据来源与合规说明 | 数据来源、评估口径、外部模型调用 |

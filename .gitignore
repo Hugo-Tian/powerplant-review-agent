@@ -18,6 +18,9 @@ frontend-vue/playwright-report/
 *.sqlite3-wal
 *.sqlite3-shm
 logs/
+# fine-tuning: exported samples (may contain real orders) and trained weights
+data/finetune/
+runs/
 
 # secrets - never commit (template: llm.env.example.bat)
 llm.env.bat
