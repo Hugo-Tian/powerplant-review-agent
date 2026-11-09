@@ -154,3 +154,5 @@
 - **修复启动脚本**：`start_demo.bat` 用相对路径 `call "llm.env.bat"` 读取大模型配置。环境变量 `NoDefaultCurrentDirectoryInExePath` 生效时（例如从 Claude Code 会话里启动），cmd 不在当前目录查找要执行的文件，于是 `if exist` 能找到文件、`call` 却报“不是内部或外部命令”，大模型显示未启用。改为用 `%~dp0` 全路径调用配置文件和 Python。用户在资源管理器里双击启动时该变量通常未设置，不受影响。
 - **展示库**（`scripts/make_showcase_db.py`，`start_demo.bat showcase`）：复制演示库，加入 6 条困难工单（设备字段填错、设备词只作地点、本机组紧急、等级偏低的疑似紧急、其他机组紧急、相关设备），预先跑完单智能体审核和按岗位调查，现场打开即可，不依赖网络。
 - **修正**：其他机组的紧急工单在系统里没有负责该机组的人时，快速通道标记不再显示为“已触发（0 人）”。
+- **值班台**（`GET /dispatch/overview`、`frontend-vue/src/components/DutyView.vue`）：值班人员的页面。待确认的疑似紧急（显示填报等级、等级复核、紧急程度智能体判断和原文依据、确认后会通知谁，确认 / 否定按钮），批量按岗位调查（显示进度、可停止），最近的漏推 / 多推发现，紧急快速通道记录和已处理的疑似紧急；点工单标题回到工作台。待调查数量改为一次读出全部最新推送结果来计算，不再逐人读取完整历史。新增浏览器测试 `tests/duty.spec.js`；后端测试检查确认前后值班台的变化。
+- **浏览器测试环境**：`scripts/serve_e2e.py` 原来总是把 `.local-deps` 放进导入路径，其中的二进制包与 `.jiuwen-venv` 的 Python 3.13 不兼容，测试服务起不来；改为只在缺依赖时才使用。工作台测试顺带重新生成了 `docs/images/workbench*.png`、`learning.png`。
