@@ -68,4 +68,6 @@ export const getAgentReview = id => request(`/predictions/${encodeURIComponent(i
 export const runDispatch = eventId => post(`/orders/${encodeURIComponent(eventId)}/dispatch-review`, {}, { timeout: 300000 })
 export const getDispatch = eventId => request(`/orders/${encodeURIComponent(eventId)}/dispatch-review`)
 export const confirmEmergency = (eventId, body) => post(`/orders/${encodeURIComponent(eventId)}/emergency-confirm`, body)
+export const fetchDispatchOverview = () => request('/dispatch/overview')
+export const runDispatchFocus = limit => post('/dispatch/review-focus', { limit }, { timeout: 600000 })
 export const runAgentFocus = (userId, limit) => post('/agent/review-focus', { user_id: userId, limit }, { timeout: 1800000 })

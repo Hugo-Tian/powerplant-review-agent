@@ -717,19 +717,49 @@ def create_app(db_path: str | Path | None = None, *, llm_config: LLMConfig | Non
     @router.post("/dispatch/review-focus", tags=["审核助手"],
                  summary="对有人被标为重点审核、还没按岗位调查过的工单，依次做按岗位调查")
     def dispatch_review_focus(body: DispatchBatchInput = DispatchBatchInput()):
-        done = store().dispatched_events()
-        todo = []
-        for user in store().list_users():
-            for r in store().list(user['user_id'], 0, 100000)['items']:
-                e = r['order']['event_id']
-                if e not in done and e not in todo and (r['latest_prediction'].get('triage') or {}).get('needs_review'):
-                    todo.append(e)
+        todo = dispatch_todo()
         out = []
         for e in todo[:body.limit]:
             run = run_dispatch(e)
             out.append({k: run.get(k) for k in ('status', 'push_count', 'duration_ms', 'tool_calls')}
                        | {"event_id": e, "missed": len(run.get('missed') or []), "extra": len(run.get('extra') or [])})
         return {"status": "ok", "reviewed": out, "remaining": max(0, len(todo) - len(out))}
+
+    def dispatch_todo() -> list[str]:
+        """Orders flagged for focused review for anyone and not yet investigated by role, oldest first."""
+        done = store().dispatched_events()
+        flagged = {e for (_, e), r in store().latest_results().items() if (r.get('triage') or {}).get('needs_review')}
+        return [o['event_id'] for o in store().all_orders() if o['event_id'] in flagged and o['event_id'] not in done]
+
+    @router.get("/dispatch/overview", tags=["审核助手"],
+                summary="值班台：待确认的疑似紧急、紧急快速通道记录、最近的漏推 / 多推发现、待按岗位调查的工单数")
+    def dispatch_overview():
+        orders = {o['event_id']: o for o in store().all_orders()}
+        names = {u['user_id']: u.get('name') or u['user_id'] for u in store().list_users()}
+        roles = {u['user_id']: u['role'] for u in store().list_users()}
+        person = lambda uid: {"user_id": uid, "name": names.get(uid, uid), "role": roles.get(uid)}  # noqa: E731
+        head = lambda run: {"event_id": run['event_id'], "title": orders.get(run['event_id'], {}).get('title', run['event_id']),  # noqa: E731
+                            "unit_no": orders.get(run['event_id'], {}).get('unit_no'), "filed_level": run.get('filed_level'),
+                            "level": run.get('level'), "created_at": run.get('created_at')}
+        runs = store().latest_dispatch_runs()
+        suspected, decided, fast, findings = [], [], [], []
+        for run in runs:
+            sus, urg = run.get('suspected_emergency') or {}, run.get('urgency') or {}
+            if sus.get('status') == 'pending':
+                suspected.append(head(run) | {"review_level": run.get('review_level'), "urgency_level": urg.get('level'),
+                                              "urgency_span": urg.get('level_span'), "urgency_reason": urg.get('reason'),
+                                              "by_roles": sus.get('by_roles') or [],
+                                              "would_notify": [person(u) for u in sus.get('would_notify') or []]})
+            elif sus.get('status') in ('confirmed', 'rejected'):
+                decided.append(head(run) | {"status": sus['status'], "reviewer": sus.get('reviewer'), "comment": sus.get('comment')})
+            if (run.get('fast_path') or {}).get('triggered'):
+                fast.append(head(run) | {"people": [person(u) for u in run['fast_path']['people']],
+                                         "source": "duty_confirmed" if sus.get('status') == 'confirmed' else "level_review"})
+            if run.get('missed') or run.get('extra'):
+                findings.append(head(run) | {"missed": [person(p['user_id']) for p in run['missed']],
+                                             "extra": [person(p['user_id']) for p in run['extra']]})
+        return {"suspected": suspected, "decided": decided[:20], "fast_path": fast[:20], "findings": findings[:30],
+                "todo": len(dispatch_todo()), "dispatched": len(runs)}
 
     @router.get("/agent/stats", tags=["审核助手"], summary="审核助手调查次数与建议分布")
     def agent_stats(user_id: str | None = None):

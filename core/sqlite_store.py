@@ -590,6 +590,14 @@ class SQLiteOrderStore:
         with self.connection() as conn:
             return {r[0] for r in conn.execute('SELECT DISTINCT event_id FROM urgency_runs').fetchall()}
 
+    def latest_dispatch_runs(self, limit=200):
+        """Latest role-dispatch run of each order, newest first."""
+        with self.connection() as conn:
+            rows = conn.execute("""SELECT d.result_json FROM dispatch_runs d
+                JOIN (SELECT event_id, MAX(sequence) AS s FROM dispatch_runs GROUP BY event_id) m
+                ON m.event_id = d.event_id AND m.s = d.sequence ORDER BY d.sequence DESC LIMIT ?""", (limit,)).fetchall()
+        return [json.loads(r['result_json']) for r in rows]
+
     def dispatched_events(self):
         with self.connection() as conn:
             return {r[0] for r in conn.execute('SELECT DISTINCT event_id FROM dispatch_runs').fetchall()}

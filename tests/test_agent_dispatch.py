@@ -157,10 +157,20 @@ class DispatchAgentTests(unittest.TestCase):
 
     def test_agent_only_emergency_waits_for_duty_staff(self):
         def confirm(c):
+            before = c.get("/dispatch/overview").json()
             ok = c.post(f"/orders/{ORDER['event_id']}/emergency-confirm", json={"confirmed": True, "reviewer": "值班长"}).json()
             again = c.post(f"/orders/{ORDER['event_id']}/emergency-confirm", json={"confirmed": False, "reviewer": "x"})
-            return ok, again.status_code
-        run, urg, (confirmed, again) = self.dispatch(urgency_script("紧急", "需现场测振"), after=confirm)
+            return ok, again.status_code, before, c.get("/dispatch/overview").json()
+        run, urg, (confirmed, again, before, after) = self.dispatch(urgency_script("紧急", "需现场测振"), after=confirm)
+        # 值班台：确认前在“待确认”里，确认后进入“快速通道记录”和“已处理”
+        self.assertEqual([s["event_id"] for s in before["suspected"]], [ORDER["event_id"]])
+        self.assertEqual(before["suspected"][0]["urgency_span"], "需现场测振")
+        self.assertEqual(len(before["suspected"][0]["would_notify"]), 3)
+        self.assertEqual(before["fast_path"], [])
+        self.assertEqual(after["suspected"], [])
+        self.assertEqual([(f["event_id"], f["source"]) for f in after["fast_path"]], [(ORDER["event_id"], "duty_confirmed")])
+        self.assertEqual([(d["status"], d["reviewer"]) for d in after["decided"]], [("confirmed", "值班长")])
+        self.assertEqual(after["todo"], 0)
         self.assertEqual(urg["level"], "紧急")
         # 只有紧急程度智能体判紧急：疑似紧急，不自动推给所有人
         self.assertEqual(run["level"], "一般")

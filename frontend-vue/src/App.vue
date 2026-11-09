@@ -7,6 +7,7 @@ import {
 } from './api.js'
 import ScoreGauge from './components/ScoreGauge.vue'
 import LearningView from './components/LearningView.vue'
+import DutyView from './components/DutyView.vue'
 import dataset from '../../data/synthetic/dataset.json'
 import sampleRequests from '../../data/synthetic/predict_requests.json'
 
@@ -27,6 +28,13 @@ const sorting = ref('score')
 const page = ref(1)
 const PAGE = 10
 const selectedId = ref(null)
+// 值班台点工单标题：回到工作台并打开这条工单
+function openOrder(eventId) {
+  view.value = 'bench'
+  status.value = 'all'
+  search.value = eventId
+  selectedId.value = eventId
+}
 const selected = computed(() => rows.value.find(r => r.order.event_id === selectedId.value))
 const types = { emergency: '紧急推送', personal: '个性化推送', device_group: '同类设备推送' }
 const statuses = { pending: '待确认', confirm: '已确认', correct: '已修改' }
@@ -323,6 +331,9 @@ onMounted(() => {
         <button :aria-current="view === 'learn' ? 'page' : null" @click="view = 'learn'">
           <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 16 8 10l3 3 6-8" /></svg>学习与评估
         </button>
+        <button :aria-current="view === 'duty' ? 'page' : null" @click="view = 'duty'">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3 2 17h16zM10 8v4M10 14.5v.5" /></svg>值班台
+        </button>
       </div>
       <div class="lamp-box" :class="{ on: llm?.enabled }">
         <span class="lamp" aria-hidden="true"></span>
@@ -334,8 +345,8 @@ onMounted(() => {
     <main>
       <header class="topbar">
         <div>
-          <h1>{{ view === 'bench' ? '推送工作台' : '学习与评估' }}</h1>
-          <p>{{ view === 'bench' ? '看清每条推送的依据，再决定是否认可。' : '用人工审核结果检验模型，并决定要不要调整它。' }}</p>
+          <h1>{{ ({ bench: '推送工作台', learn: '学习与评估', duty: '值班台' })[view] }}</h1>
+          <p>{{ ({ bench: '看清每条推送的依据，再决定是否认可。', learn: '用人工审核结果检验模型，并决定要不要调整它。', duty: '确认疑似紧急，批量查漏推、多推，回看紧急推送记录。' })[view] }}</p>
         </div>
         <label class="role-picker">当前岗位
           <select v-model="userId" @change="changeProfile" :disabled="busy || loading" aria-label="当前岗位">
@@ -630,6 +641,7 @@ onMounted(() => {
         </div>
       </template>
 
+      <DutyView v-else-if="view === 'duty'" :reviewer="reviewer" :llm="llm" @update:reviewer="reviewer = $event" @open="openOrder" />
       <LearningView v-else :key="profile.role" :role="profile.role" :reviewer="reviewer" :llm="llm" @update:reviewer="reviewer = $event" @changed="load()" />
 
       <footer class="page-footer">本地演示，数据保存在 SQLite 中。模拟工单与画像均为虚构，匹配分不是概率。</footer>

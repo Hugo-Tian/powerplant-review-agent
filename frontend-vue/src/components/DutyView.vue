@@ -1,0 +1,154 @@
+<script setup>
+import { computed, onMounted, ref } from 'vue'
+import { confirmEmergency, fetchDispatchOverview, runDispatchFocus } from '../api.js'
+
+const props = defineProps({ reviewer: String, llm: Object })
+const emit = defineEmits(['update:reviewer', 'open'])
+const reviewerName = computed({ get: () => props.reviewer, set: v => emit('update:reviewer', v) })
+
+const data = ref(null)
+const busy = ref('')
+const error = ref('')
+const notice = ref('')
+const comments = ref({})
+const batchLimit = ref(6)
+const batch = ref(null)
+
+const formatTime = v => v ? new Date(v).toLocaleString('zh-CN', { hour12: false }) : ''
+const who = p => `${p.role || ''}${p.name && p.name !== p.user_id ? ' ' + p.name : ''}`.trim() || p.user_id
+const people = list => list.map(who).join('、')
+
+async function run(name, fn) {
+  busy.value = name
+  error.value = ''
+  try { await fn() } catch (e) { error.value = e.message } finally { busy.value = '' }
+}
+const refresh = () => run('refresh', async () => { data.value = await fetchDispatchOverview() })
+
+const decide = (s, confirmed) => run(`decide-${s.event_id}`, async () => {
+  notice.value = ''
+  const out = await confirmEmergency(s.event_id, { confirmed, reviewer: reviewerName.value.trim() || '值班人员',
+                                                   comment: (comments.value[s.event_id] || '').trim() })
+  notice.value = confirmed
+    ? `已确认“${s.title}”为紧急：按推送规程推送本机组各专业 ${out.fast_path?.people?.length || 0} 人。`
+    : `已判定“${s.title}”不是紧急，维持原推送。`
+  data.value = await fetchDispatchOverview()
+})
+
+async function batchDispatch() {
+  const total = Math.max(1, Math.min(Math.round(Number(batchLimit.value) || 1), data.value?.todo || 1))
+  batch.value = { done: 0, total, stop: false, missed: 0, extra: 0 }
+  notice.value = ''
+  await run('batch', async () => {
+    // 每次最多 2 条，逐批请求，便于显示进度和随时停止
+    while (!batch.value.stop && batch.value.done < total) {
+      const out = await runDispatchFocus(Math.min(2, total - batch.value.done))
+      batch.value.done += out.reviewed.length
+      batch.value.missed += out.reviewed.reduce((n, r) => n + r.missed, 0)
+      batch.value.extra += out.reviewed.reduce((n, r) => n + r.extra, 0)
+      if (!out.reviewed.length || !out.remaining) break
+    }
+    notice.value = `按岗位调查了 ${batch.value.done} 条工单：发现可能漏推 ${batch.value.missed} 人次、可能多推 ${batch.value.extra} 人次。`
+    data.value = await fetchDispatchOverview()
+  })
+  batch.value = null
+}
+onMounted(refresh)
+</script>
+
+<template>
+  <div class="learn duty">
+    <div class="learn-bar">
+      <label>值班人员<input v-model="reviewerName" maxlength="200" aria-label="值班人员" /></label>
+      <div class="row-buttons tight"><button class="text-button" @click="refresh" :disabled="!!busy">刷新</button></div>
+    </div>
+    <div v-if="error" class="message error" role="alert">{{ error }}</div>
+    <div v-if="notice" class="message success" role="status">{{ notice }}</div>
+
+    <section class="learn-section" aria-labelledby="s-title">
+      <header>
+        <h2 id="s-title">待确认的疑似紧急<span v-if="data?.suspected.length" class="count-badge">{{ data.suspected.length }}</span></h2>
+        <p>紧急程度智能体（或岗位代理）判为紧急、但等级复核没有判出的工单，不会自动推给所有人。请判断：确认后按推送规程推送本机组各专业。</p>
+      </header>
+      <p v-if="data && !data.suspected.length" class="empty-line">现在没有待确认的疑似紧急。</p>
+      <article v-for="s in data?.suspected || []" :key="s.event_id" class="duty-card warning-card" :aria-label="`疑似紧急 ${s.title}`">
+        <div class="duty-head">
+          <button class="link-title" @click="emit('open', s.event_id)">{{ s.title }}</button>
+          <span class="fine">{{ s.event_id }} · {{ s.unit_no || '机组未填' }} · {{ formatTime(s.created_at) }}</span>
+        </div>
+        <ul class="level-line">
+          <li>填报等级 <b>{{ s.filed_level }}</b></li>
+          <li>等级复核 <b>{{ s.review_level || s.level }}</b></li>
+          <li>紧急程度智能体 <b class="hot">{{ s.urgency_level || '—' }}</b></li>
+        </ul>
+        <p v-if="s.urgency_span">原文依据：“{{ s.urgency_span }}”</p>
+        <p v-if="s.urgency_reason" class="fine">{{ s.urgency_reason }}</p>
+        <p v-for="r in s.by_roles" :key="r.span" class="fine">岗位代理上报：{{ r.level }}，原文“{{ r.span }}”</p>
+        <p>确认后通知：{{ s.would_notify.length ? people(s.would_notify) : '本系统中没有负责该机组的人员' }}</p>
+        <div class="row-buttons tight">
+          <input v-model="comments[s.event_id]" class="comment" maxlength="200" placeholder="说明（可选）" :aria-label="`说明 ${s.event_id}`" />
+          <button class="primary" @click="decide(s, true)" :disabled="!!busy">确认为紧急</button>
+          <button @click="decide(s, false)" :disabled="!!busy">不是紧急</button>
+        </div>
+      </article>
+    </section>
+
+    <section class="learn-section" aria-labelledby="b-title">
+      <header>
+        <h2 id="b-title">按岗位调查</h2>
+        <p>一条工单只调查一次：每个岗位一个智能体并行判断该推给本岗位哪些人，再和当前推送对比找出漏推、多推。</p>
+      </header>
+      <div v-if="data" class="readouts">
+        <div><strong>{{ data.todo }}</strong><span>有人被标为重点审核、还没按岗位调查的工单</span></div>
+        <div><strong>{{ data.dispatched }}</strong><span>已按岗位调查的工单</span></div>
+      </div>
+      <div class="row-buttons tight batch-row">
+        <label>本次调查<input v-model="batchLimit" type="number" min="1" max="30" aria-label="本次调查条数" />条</label>
+        <button class="primary" @click="batchDispatch" :disabled="!!busy || !data?.todo || !llm?.enabled">
+          {{ batch ? `正在调查 ${batch.done} / ${batch.total}…` : '批量按岗位调查' }}
+        </button>
+        <button v-if="batch" class="text-button" @click="batch.stop = true">本批完成后停止</button>
+      </div>
+      <p v-if="!llm?.enabled" class="fine">配置大模型后可用。每条约 12 秒。</p>
+    </section>
+
+    <section class="learn-section" aria-labelledby="f-title">
+      <header><h2 id="f-title">最近的调查发现</h2><p>按岗位调查与系统当前推送不一致的地方，点工单标题到工作台查看详情和证据。</p></header>
+      <p v-if="data && !data.findings.length" class="empty-line">还没有发现漏推或多推。</p>
+      <table v-else-if="data" class="duty-table">
+        <thead><tr><th>工单</th><th>等级</th><th>可能漏推</th><th>可能多推</th><th>时间</th></tr></thead>
+        <tbody>
+          <tr v-for="f in data.findings" :key="f.event_id">
+            <td><button class="link-title" @click="emit('open', f.event_id)">{{ f.title }}</button></td>
+            <td>{{ f.level }}</td>
+            <td class="missed-cell">{{ people(f.missed) || '—' }}</td>
+            <td>{{ people(f.extra) || '—' }}</td>
+            <td class="fine">{{ formatTime(f.created_at) }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="learn-section" aria-labelledby="p-title">
+      <header><h2 id="p-title">紧急快速通道记录</h2><p>等级为紧急时，按推送规程立即推送本机组各专业，不等岗位代理。</p></header>
+      <p v-if="data && !data.fast_path.length" class="empty-line">还没有走过快速通道的工单。</p>
+      <ul class="duty-list">
+        <li v-for="f in data?.fast_path || []" :key="f.event_id">
+          <button class="link-title" @click="emit('open', f.event_id)">{{ f.title }}</button>
+          <span>通知 {{ people(f.people) }}</span>
+          <span class="fine">{{ f.source === 'duty_confirmed' ? '值班人员确认' : '等级复核判为紧急' }} · {{ formatTime(f.created_at) }}</span>
+        </li>
+      </ul>
+      <template v-if="data?.decided.length">
+        <h3 class="sub-title">已处理的疑似紧急</h3>
+        <ul class="duty-list">
+          <li v-for="d in data.decided" :key="d.event_id">
+            <button class="link-title" @click="emit('open', d.event_id)">{{ d.title }}</button>
+            <span>{{ d.status === 'confirmed' ? '确认为紧急' : '判定不紧急' }}，{{ d.reviewer }}<template v-if="d.comment">：{{ d.comment }}</template></span>
+            <span class="fine">{{ formatTime(d.created_at) }}</span>
+          </li>
+        </ul>
+      </template>
+    </section>
+  </div>
+</template>
