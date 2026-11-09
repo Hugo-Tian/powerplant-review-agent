@@ -291,10 +291,11 @@ def aggregate(order: dict, users: list[dict], roles: dict[str, dict], level: Opt
             extra.append(item)
     order_rank = {"must": 0, "reference": 1, None: 2, "none": 3}
     people.sort(key=lambda p: (order_rank[p["decision"]], -(p["current_score"] or 0)))
+    own = [p["user_id"] for p in people if p["relation"] == "own_unit"] if emergency else []
     return {"people": people, "missed": missed, "extra": extra, "needs_human": unsure,
             "push_count": sum(1 for p in people if p["decision"] in PUSHES),
-            "fast_path": {"triggered": emergency,
-                          "people": [p["user_id"] for p in people if p["relation"] == "own_unit"] if emergency else []}}
+            # 其他机组的紧急工单：本系统里没有负责该机组的人，快速通道不触发
+            "fast_path": {"triggered": bool(own), "people": own}}
 
 
 def build_agent(cfg, agent_id: str, prompt: str, tools: list, max_iterations: int = MAX_ITERATIONS):

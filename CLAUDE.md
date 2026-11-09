@@ -89,7 +89,7 @@ _legacy/                 archived PostgreSQL/React app
 | `AGENT_ENGINE` | `openjiuwen_team` (alias `team`) / `openjiuwen` / `builtin`; empty = openjiuwen if installed |
 | `OPENJIUWEN_LOG_LEVEL` | openJiuwen console log level (default WARNING) |
 
-On Windows these are set in `llm.env.bat` (git-ignored, template `llm.env.example.bat`), loaded by `start_demo.bat`. Tests inject a fake client via `create_app(..., llm_config=..., llm_client=LLMClient(cfg, httpx.MockTransport(...)))`.
+On Windows these are set in `llm.env.bat` (git-ignored, template `llm.env.example.bat`), loaded by `start_demo.bat` (called by full path: with `NoDefaultCurrentDirectoryInExePath` set, as in Claude Code sessions, cmd does not run files from the current directory). `start_demo.bat showcase` starts on `data/demo_showcase.sqlite3`, built by `scripts/make_showcase_db.py --env-file llm.env.bat` (copy of the demo DB + 6 prepared hard cases with single-agent review and urgency + role dispatch already run). Tests inject a fake client via `create_app(..., llm_config=..., llm_client=LLMClient(cfg, httpx.MockTransport(...)))`.
 
 ## Competition (openJiuwen 智能体创新大赛)
 

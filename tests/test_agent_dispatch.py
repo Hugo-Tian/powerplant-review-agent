@@ -199,6 +199,11 @@ class DispatchPureTests(unittest.TestCase):
         self.assertEqual([p["user_id"] for p in agg["missed"]], ["a"])
         self.assertEqual([p["user_id"] for p in agg["needs_human"]], ["b"])
         self.assertEqual(agg["extra"], [])
+        # 紧急：本机组（#2）有人才触发快速通道；没人负责该机组时不触发
+        self.assertEqual(aggregate(order, users, {"锅炉专工": {"result": res}}, "紧急")["fast_path"],
+                         {"triggered": True, "people": ["a"]})
+        other = dict(order, unit_no="#4")
+        self.assertFalse(aggregate(other, users, {"锅炉专工": {"result": res}}, "紧急")["fast_path"]["triggered"])
 
     @unittest.skipUnless(HAS_JW, "openjiuwen 未安装")
     def test_urgency_never_lowers_and_needs_a_quote(self):
