@@ -25,6 +25,7 @@ import time
 import uuid
 from typing import Callable, Optional
 
+from core import usage as token_usage
 from core.agent import RESULT_CHARS, TOOL_LABELS, TOOLS, unverified_numbers
 from core.agent_openjiuwen import _api_base, _jw_provider, _run_coro, available, import_error
 from core.knowledge import lookup
@@ -200,6 +201,7 @@ class Trace:
         self.thought = ""
         self.error: Optional[str] = None
         self.ms = 0
+        self.usage = token_usage.empty()  # 这个智能体的 token 用量（模型服务返回的实数）
 
 
 _Trace = Trace  # backwards-compatible name used by tests
@@ -358,7 +360,9 @@ async def invoke_traced(agent, trace: Trace, query: str):
     start = time.monotonic()
     try:
         async def after_model(ctx):
-            text = getattr(getattr(ctx.inputs, "response", None), "content", None)
+            resp = getattr(ctx.inputs, "response", None)
+            token_usage.add_jiuwen(trace.usage, resp)
+            text = getattr(resp, "content", None)
             if isinstance(text, str) and text.strip():
                 trace.thought = text.strip()[:300]
         await agent.register_callback(AgentCallbackEvent.AFTER_MODEL_CALL, after_model)
@@ -441,7 +445,8 @@ class RoleDispatchAgent:
         for role, t in traces.items():
             result = validate_role_decision(t.decision, t, order, names, base_level) if t.decision else None
             role_out[role] = {"status": "ok" if result else ("error" if t.error else "incomplete"), "result": result,
-                              "error": t.error, "tool_calls": t.calls, "duration_ms": t.ms, "steps": t.steps}
+                              "error": t.error, "tool_calls": t.calls, "duration_ms": t.ms, "steps": t.steps,
+                              "usage": t.usage}
         ups = [r["result"]["escalation"] for r in role_out.values() if r["result"] and r["result"]["escalation"]]
         dispatch = aggregate(order, users, role_out, base_level)
         suspected = base_level != "紧急" and (agent_says or any(u["level"] == "紧急" for u in ups))
@@ -457,4 +462,5 @@ class RoleDispatchAgent:
                                         "would_notify": own if suspected and order.get("unit_no") else []},
                 "escalations": ups, "urgency": urgency, "roles": role_out, **dispatch,
                 "tool_calls": sum(r["tool_calls"] for r in role_out.values()),
+                "usage": token_usage.merge(*(r["usage"] for r in role_out.values())),
                 "duration_ms": int((time.monotonic() - start) * 1000), "error": error}

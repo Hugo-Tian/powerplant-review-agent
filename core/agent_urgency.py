@@ -144,5 +144,5 @@ class UrgencyAgent:
                       "evidence": [], "notes": []}
             status = "error" if (error or trace.error) else "incomplete"
         return {"status": status, "agent_version": AGENT_VERSION, "engine": self.engine, "model": self.model,
-                **result, "steps": trace.steps, "tool_calls": trace.calls,
+                **result, "steps": trace.steps, "tool_calls": trace.calls, "usage": trace.usage,
                 "duration_ms": int((time.monotonic() - start) * 1000), "error": error or trace.error}

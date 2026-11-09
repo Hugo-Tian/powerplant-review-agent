@@ -137,6 +137,13 @@ class DispatchAgentTests(unittest.TestCase):
         self.assertEqual((urg["level"], urg["raised"]), ("重要", True))
         self.assertEqual(run["level"], "一般")  # 推送按等级复核（本测试中大模型理解不可用，即填报等级）
         self.assertFalse(run["suspected_emergency"]["flag"])
+        # token 用量：假服务每次返回 10 输入 / 5 输出；按模型调用次数累加，岗位合计等于各岗位之和
+        roles_usage = [r["usage"] for r in run["roles"].values()]
+        self.assertEqual(run["usage"]["calls"], sum(u["calls"] for u in roles_usage))
+        self.assertEqual(run["usage"]["input_tokens"], 10 * run["usage"]["calls"])
+        self.assertEqual(run["usage"]["output_tokens"], 5 * run["usage"]["calls"])
+        self.assertEqual(urg["usage"]["input_tokens"], 10 * urg["usage"]["calls"])
+        self.assertGreater(urg["usage"]["calls"], 0)
         self.assertEqual(run["status"], "partial", run.get("error"))  # 电气岗位没有提交
         turbine = run["roles"]["汽轮机专工"]["result"]
         self.assertEqual([d["code"] for d in turbine["devices"]], ["TURBINE"])  # 词表外代码、原文找不到的都丢弃
@@ -192,6 +199,23 @@ class DispatchAgentTests(unittest.TestCase):
 
 
 class DispatchPureTests(unittest.TestCase):
+    def test_usage_accounting(self):
+        from core import usage
+        acc = usage.add_openai(usage.empty(), {"prompt_tokens": 100, "completion_tokens": 20, "prompt_cache_hit_tokens": 60})
+        usage.add_openai(acc, {"prompt_tokens": 50, "completion_tokens": 5, "prompt_tokens_details": {"cached_tokens": 10}})
+        self.assertEqual(acc, {"calls": 2, "input_tokens": 150, "output_tokens": 25, "cache_hit_tokens": 70})
+        self.assertEqual(usage.merge(acc, None, {"calls": 1, "input_tokens": 1}),
+                         {"calls": 3, "input_tokens": 151, "output_tokens": 25, "cache_hit_tokens": 70})
+
+        class Meta:
+            input_tokens, output_tokens, cache_read_tokens = 7, 3, None
+
+        class Msg:
+            usage_metadata = Meta()
+        self.assertEqual(usage.add_jiuwen(usage.empty(), Msg()),
+                         {"calls": 1, "input_tokens": 7, "output_tokens": 3, "cache_hit_tokens": 0})
+        self.assertEqual(usage.add_jiuwen(usage.empty(), None)["calls"], 1)  # 没有用量信息也计一次调用
+
     def test_validate_and_aggregate(self):
         order = {"event_id": "x", "title": "#2机给水泵振动", "content": "给水泵轴承振动大", "level": "一般", "unit_no": "#2"}
         t = Trace("锅炉专工")

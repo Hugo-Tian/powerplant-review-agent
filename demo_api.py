@@ -296,6 +296,11 @@ class EmergencyConfirmInput(InputModel):
     comment: str = Field(default="", max_length=500)
 
 
+class ShiftReviewInput(InputModel):
+    event_ids: list[Identifier] | None = Field(default=None, max_length=60, description="本班次的工单；不填则取最近录入的 limit 条")
+    limit: int = Field(default=20, ge=2, le=60)
+
+
 class DispatchBatchInput(InputModel):
     limit: int = Field(default=5, ge=1, le=30, description="最多按岗位调查多少条工单")
 
@@ -760,6 +765,42 @@ def create_app(db_path: str | Path | None = None, *, llm_config: LLMConfig | Non
                                              "extra": [person(p['user_id']) for p in run['extra']]})
         return {"suspected": suspected, "decided": decided[:20], "fast_path": fast[:20], "findings": findings[:30],
                 "todo": len(dispatch_todo()), "dispatched": len(runs)}
+
+    # ── 值班长：一个班次的工单放在一起看 ─────────────────────────────────
+    @router.post("/shift/review", tags=["审核助手"],
+                 summary="值班长智能体：把一个班次的工单放在一起看，找出同机组同设备接连出问题、重复录入等（只给建议）")
+    def shift_review(body: ShiftReviewInput = ShiftReviewInput()):
+        if (off := agent_unavailable("值班长")):
+            return off
+        orders = store().all_orders()
+        if body.event_ids:
+            by_id = {o['event_id']: o for o in orders}
+            missing = [e for e in body.event_ids if e not in by_id]
+            if missing:
+                raise HTTPException(status_code=404, detail=f"工单不存在：{'、'.join(missing)}")
+            shift = [by_id[e] for e in body.event_ids]
+        else:
+            shift = orders[-body.limit:]
+        from core.agent_shift import ShiftSupervisorAgent, ShiftToolbox  # heavy import, only when used
+        latest = store().latest_results()
+        tags, levels = {}, {}
+        for (_, e), r in latest.items():
+            tags.setdefault(e, r['tags'])
+            levels.setdefault(e, r.get('effective_level'))
+        all_tags = store().latest_tags_by_event()
+
+        def history(unit, code, exclude):
+            return [o for o in orders if o.get('unit_no') == unit and o['event_id'] not in exclude
+                    and code in all_tags.get(o['event_id'], set())]
+        box = ShiftToolbox(orders=shift, tags=tags, review_levels=levels, history=history)
+        return store().save_shift_run(ShiftSupervisorAgent(app.state.analyzer.config).run(box))
+
+    @router.get("/shift/latest", tags=["审核助手"], summary="读取最近一次值班长报告")
+    def shift_latest():
+        run = store().latest_shift_run()
+        if run is None:
+            raise HTTPException(status_code=404, detail="还没有值班长报告")
+        return run
 
     @router.get("/agent/stats", tags=["审核助手"], summary="审核助手调查次数与建议分布")
     def agent_stats(user_id: str | None = None):

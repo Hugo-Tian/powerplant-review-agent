@@ -1,0 +1,70 @@
+{
+ "note": "token 为模型服务返回的实数；数据为模拟困难工单（偏难，调查步数可能多于普通工单）；价格为 deepseek-flash 官方中文定价页 2026-11-09 读取的价格（元 / 百万 token），可能调整；两种方案的每条工单费用按 48 名模拟员工规模测试的分流比例估算。",
+ "orders": 32,
+ "prices_yuan_per_million": {
+  "idle": {
+   "hit": 0.02,
+   "miss": 1.0,
+   "out": 4.0
+  },
+  "peak": {
+   "hit": 0.04,
+   "miss": 2.0,
+   "out": 8.0
+  }
+ },
+ "per_step": {
+  "understanding": {
+   "calls": 1,
+   "input_tokens": 1800.3,
+   "output_tokens": 236.8,
+   "cache_hit_tokens": 1620.0,
+   "cost_idle_yuan": 0.00116,
+   "cost_peak_yuan": 0.00232,
+   "n": 32
+  },
+  "single_agent": {
+   "calls": 5.7,
+   "input_tokens": 16627.6,
+   "output_tokens": 867.8,
+   "cache_hit_tokens": 14272,
+   "cost_idle_yuan": 0.00611,
+   "cost_peak_yuan": 0.01222,
+   "n": 32
+  },
+  "urgency": {
+   "calls": 3.7,
+   "input_tokens": 5480.9,
+   "output_tokens": 362.3,
+   "cache_hit_tokens": 4572,
+   "cost_idle_yuan": 0.00245,
+   "cost_peak_yuan": 0.0049,
+   "n": 32
+  },
+  "roles": {
+   "calls": 13.9,
+   "input_tokens": 32395.4,
+   "output_tokens": 1707.8,
+   "cache_hit_tokens": 27244,
+   "cost_idle_yuan": 0.01253,
+   "cost_peak_yuan": 0.02505,
+   "n": 32
+  }
+ },
+ "assumptions": {
+  "person_scheme_runs_per_order": 8.2,
+  "role_scheme_share_of_orders": 0.578
+ },
+ "per_order_cost_yuan": {
+  "idle": {
+   "per_order_per_person_scheme": 0.0512,
+   "per_order_role_scheme": 0.0098,
+   "per_order_role_scheme_urgency_every_order": 0.0109
+  },
+  "peak": {
+   "per_order_per_person_scheme": 0.1025,
+   "per_order_role_scheme": 0.0196,
+   "per_order_role_scheme_urgency_every_order": 0.0217
+  }
+ }
+}

@@ -135,6 +135,13 @@ CREATE TABLE IF NOT EXISTS urgency_runs (
     created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_urgency_runs_event ON urgency_runs(event_id, sequence);
+CREATE TABLE IF NOT EXISTS shift_runs (
+    sequence INTEGER PRIMARY KEY AUTOINCREMENT,
+    run_id TEXT NOT NULL UNIQUE,
+    status TEXT NOT NULL,
+    result_json TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS profiles (
     user_id TEXT PRIMARY KEY REFERENCES users(user_id),
     profile_json TEXT NOT NULL,
@@ -589,6 +596,19 @@ class SQLiteOrderStore:
     def urgency_events(self):
         with self.connection() as conn:
             return {r[0] for r in conn.execute('SELECT DISTINCT event_id FROM urgency_runs').fetchall()}
+
+    def save_shift_run(self, result):
+        """值班长报告（一个班次一次）。"""
+        record = dict(result, run_id=str(uuid4()), created_at=datetime.now(timezone.utc).isoformat())
+        with self.connection() as conn:
+            conn.execute('INSERT INTO shift_runs (run_id,status,result_json,created_at) VALUES (?,?,?,?)',
+                         (record['run_id'], record['status'], encode(record), record['created_at']))
+        return record
+
+    def latest_shift_run(self):
+        with self.connection() as conn:
+            row = conn.execute('SELECT result_json FROM shift_runs ORDER BY sequence DESC LIMIT 1').fetchone()
+        return json.loads(row['result_json']) if row else None
 
     def latest_dispatch_runs(self, limit=200):
         """Latest role-dispatch run of each order, newest first."""

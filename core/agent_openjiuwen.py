@@ -21,6 +21,7 @@ import time
 import uuid
 from typing import Optional
 
+from core import usage as token_usage
 from core.agent import (MAX_TOOL_CALLS, RESULT_CHARS, SYSTEM_PROMPT, TOOL_LABELS, TOOLS,
                         ReviewToolbox, validate_conclusion)
 
@@ -78,6 +79,7 @@ class _Trace:
         self.calls = 0
         self.conclusion: Optional[dict] = None
         self.pending_thought = ""
+        self.usage = token_usage.empty()  # 本次调查的 token 用量（模型服务返回的实数）
 
     def take_thought(self) -> str:
         t, self.pending_thought = self.pending_thought, ""
@@ -173,6 +175,7 @@ class JiuwenReviewAgent:
 
         async def after_model(ctx):  # 记录模型在调用工具前写下的思考，挂到下一步上
             resp = getattr(ctx.inputs, "response", None)
+            token_usage.add_jiuwen(trace.usage, resp)
             text = getattr(resp, "content", None)
             if isinstance(text, str) and text.strip():
                 trace.pending_thought = text.strip()[:300]
@@ -208,5 +211,5 @@ class JiuwenReviewAgent:
     def _finish(self, status: str, trace: _Trace, start: float, *, result: dict | None = None,
                 error: str | None = None) -> dict:
         return {"status": status, "agent_version": AGENT_VERSION, "engine": self.engine, "model": self.model,
-                "steps": trace.steps, "tool_calls": len(trace.steps),
+                "steps": trace.steps, "tool_calls": len(trace.steps), "usage": trace.usage,
                 "duration_ms": int((time.monotonic() - start) * 1000), "error": error, **(result or {})}

@@ -225,46 +225,62 @@
 
 
 <section class="fig" id="results">
-  <div class="res">
+  <div class="res" style="grid-template-columns: 1.1fr 1fr 1fr;">
     <div class="card">
-      <h3>推送判断：留出集 4（方案定稿前编写并提交，独立检验）</h3>
-      <div class="hint">16 条刻意构造的难例 × 3 位专工 = 48 个判断，与标准答案一致的个数</div>
-      <div class="bar"><span>规则评分</span><div class="track"><div class="fill" style="width:83.3%"></div></div><b>40/48</b></div>
-      <div class="bar"><span>单智能体（按人逐个调查）</span><div class="track"><div class="fill" style="width:87.5%"></div></div><b>42/48</b></div>
-      <div class="bar"><span>按岗位调查（自动推送）</span><div class="track"><div class="fill hi" style="width:87.5%"></div></div><b>42/48</b></div>
-      <div class="bar"><span>+ 值班人员确认疑似紧急</span><div class="track"><div class="fill ok" style="width:93.75%"></div></div><b>45/48</b></div>
-      <div class="hint" style="margin-top:10px">另外四批（已用于选方案，不算独立）：按岗位调查 188/189，单智能体 187/189。“值班确认”一行假设确认都正确，是上限。</div>
-      <h3 style="margin-top:14px">紧急程度：留出集 4 的 6 条真紧急</h3>
+      <h3>推送判断：留出集 4（独立检验）</h3>
+      <div class="hint">方案定稿前编写并提交；16 条难例 × 3 位专工 = 48 个判断</div>
+      <div class="bar" style="grid-template-columns:150px 1fr 56px"><span>规则评分</span><div class="track"><div class="fill" style="width:83.3%"></div></div><b>40/48</b></div>
+      <div class="bar" style="grid-template-columns:150px 1fr 56px"><span>单智能体</span><div class="track"><div class="fill" style="width:87.5%"></div></div><b>42/48</b></div>
+      <div class="bar" style="grid-template-columns:150px 1fr 56px"><span>按岗位调查</span><div class="track"><div class="fill hi" style="width:87.5%"></div></div><b>42/48</b></div>
+      <div class="bar" style="grid-template-columns:150px 1fr 56px"><span>+ 值班确认</span><div class="track"><div class="fill ok" style="width:93.75%"></div></div><b>45/48</b></div>
+      <div class="hint" style="margin-top:8px">另外四批（不算独立）：按岗位 188/189，单智能体 187/189。“值班确认”假设确认都正确，是上限。</div>
+      <h3 style="margin-top:12px">紧急程度：6 条真紧急</h3>
       <div class="em3">
-        <div style="background:var(--green-soft)"><span class="big">3</span> 条<br>等级复核判出，按规程自动推送本机组</div>
-        <div style="background:var(--amber-soft)"><span class="big">2</span> 条<br>只有智能体判紧急，转值班人员确认</div>
-        <div style="background:#f6e1dd"><span class="big">1</span> 条<br>都没判出（励磁调节器故障），待改进</div>
+        <div style="background:var(--green-soft)"><span class="big">3</span> 条<br>自动按规程推送</div>
+        <div style="background:var(--amber-soft)"><span class="big">2</span> 条<br>转值班人员确认</div>
+        <div style="background:#f6e1dd"><span class="big">1</span> 条<br>漏判，待改进</div>
       </div>
     </div>
-    <div style="display:grid; gap:16px">
+    <div style="display:grid; gap:14px; align-content:start">
       <div class="card">
         <h3>人数增加，调查次数不变</h3>
-        <div class="hint">模拟名单：4 台机组 × 3 个岗位，320 条模拟工单</div>
         <table class="t">
-          <tr><th>员工数</th><th>按人调查（次）</th><th>按岗位调查（次）</th><th>批量评分</th></tr>
-          <tr><td>12</td><td>688</td><td><b>185</b></td><td>4.3 秒</td></tr>
-          <tr><td>24</td><td>1352</td><td><b>185</b></td><td>7.0 秒</td></tr>
-          <tr><td>48</td><td>2623</td><td><b>185</b></td><td>12.9 秒</td></tr>
+          <tr><th>员工数</th><th>按人调查</th><th>按岗位调查</th><th>批量评分</th></tr>
+          <tr><td>12</td><td>688 次</td><td><b>185 次</b></td><td>4.3 秒</td></tr>
+          <tr><td>48</td><td>2623 次</td><td><b>185 次</b></td><td>12.9 秒</td></tr>
         </table>
-        <div class="hint" style="margin-top:8px">每条工单约 12 秒（三个岗位并行），单智能体按人逐个约 26 秒</div>
+      </div>
+      <div class="card">
+        <h3>成本（deepseek-flash 实测 token）</h3>
+        <div class="hint">32 条难例平均；官方价格，闲时 / 高峰；48 人规模</div>
+        <table class="t">
+          <tr><th></th><th>每条工单</th><th>每天 200 条</th></tr>
+          <tr><td>按人调查</td><td>0.05 / 0.10 元</td><td>10 / 20 元</td></tr>
+          <tr><td><b>按岗位调查</b></td><td><b>0.010 / 0.020 元</b></td><td><b>2 / 4 元</b></td></tr>
+        </table>
+        <div class="hint" style="margin-top:6px">80% 以上的输入命中缓存（提示词和工具说明每次相同）</div>
+      </div>
+    </div>
+    <div style="display:grid; gap:14px; align-content:start">
+      <div class="card">
+        <h3>值班长：一个班次放在一起看</h3>
+        <div class="hint">3 个手写班次 × 12 条，埋入 6 个模式，题目先于智能体提交</div>
+        <div class="bar" style="grid-template-columns:110px 1fr 46px"><span>简单规则</span><div class="track"><div class="fill" style="width:83.3%"></div></div><b>5/6</b></div>
+        <div class="bar" style="grid-template-columns:110px 1fr 46px"><span>值班长</span><div class="track"><div class="fill hi" style="width:100%"></div></div><b>6/6</b></div>
+        <div class="hint" style="margin-top:6px">接连出问题 / 重复录入的分组误判：值班长 0 次，规则 1 次；另提 4 条“提醒关注”，1 条略显多余</div>
       </div>
       <div class="card">
         <h3>评测怎么做的</h3>
         <ul>
-          <li>79 条刻意构造的难例：俗称、地点词、字段填错、等级低估、其他机组紧急</li>
-          <li>四批留出集，各在相应改动之前编写并提交，以 git 时间为证</li>
-          <li>失败的版本也报告：紧急程度智能体直接定等级时误报 8 条、整体退步，据此改方案</li>
-          <li>专工盲评表已就绪：专工只看原文独立判断</li>
+          <li>79 条单条难例 + 3 个班次</li>
+          <li>每批留出题在相应改动前提交，git 时间为证</li>
+          <li>失败的版本也报告，并据此改方案</li>
+          <li>专工盲评表已就绪</li>
         </ul>
       </div>
     </div>
   </div>
-  <div class="note">所有数字对照模拟审核规则、数据为模拟工单，不代表真实电厂效果；每批样本少，1–2 处差异不宜过度解读。</div>
+  <div class="note">所有数字对照模拟审核规则、数据为模拟工单，不代表真实电厂效果；样本少，1–2 处差异不宜过度解读。</div>
 </section>
 
 </body>

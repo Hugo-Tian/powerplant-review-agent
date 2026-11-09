@@ -70,4 +70,6 @@ export const getDispatch = eventId => request(`/orders/${encodeURIComponent(even
 export const confirmEmergency = (eventId, body) => post(`/orders/${encodeURIComponent(eventId)}/emergency-confirm`, body)
 export const fetchDispatchOverview = () => request('/dispatch/overview')
 export const runDispatchFocus = limit => post('/dispatch/review-focus', { limit }, { timeout: 600000 })
+export const runShiftReview = limit => post('/shift/review', { limit }, { timeout: 300000 })
+export const fetchShiftLatest = () => request('/shift/latest')
 export const runAgentFocus = (userId, limit) => post('/agent/review-focus', { user_id: userId, limit }, { timeout: 1800000 })

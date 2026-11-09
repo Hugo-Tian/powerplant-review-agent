@@ -1,0 +1,630 @@
+{
+ "note": "值班长测试题为手写模拟班次，题目在智能体实现前提交；数字只说明这些埋入的模式，不代表真实效果。",
+ "planted": 6,
+ "agent": {
+  "found": 6,
+  "complete": 6,
+  "decoy_violations": 4,
+  "unmatched": 7
+ },
+ "rule": {
+  "found": 5,
+  "complete": 5,
+  "decoy_violations": 1,
+  "unmatched": 2
+ },
+ "shifts": [
+  {
+   "shift_id": "SHIFT-A",
+   "agent": {
+    "planted": [
+     {
+      "type": "repeated",
+      "event_ids": [
+       "SA-01",
+       "SA-07",
+       "SA-10"
+      ],
+      "found": true,
+      "complete": true
+     },
+     {
+      "type": "duplicate",
+      "event_ids": [
+       "SA-02",
+       "SA-05"
+      ],
+      "found": true,
+      "complete": true
+     }
+    ],
+    "found": 2,
+    "complete": 2,
+    "decoy_violations": [],
+    "unmatched": [
+     {
+      "type": "escalate",
+      "event_ids": [
+       "SA-10"
+      ],
+      "summary": "SA-10振动7.4mm/s伴异音已需切泵，仍为“一般”等级，明显偏低"
+     },
+     {
+      "type": "watch",
+      "event_ids": [
+       "SA-03"
+      ],
+      "summary": "#3机B凝结水泵出口压力表就地与远传偏差0.15MPa，需校验并核实真实压力"
+     }
+    ]
+   },
+   "rule": {
+    "planted": [
+     {
+      "type": "repeated",
+      "event_ids": [
+       "SA-01",
+       "SA-07",
+       "SA-10"
+      ],
+      "found": true,
+      "complete": true
+     },
+     {
+      "type": "duplicate",
+      "event_ids": [
+       "SA-02",
+       "SA-05"
+      ],
+      "found": false,
+      "complete": false
+     }
+    ],
+    "found": 1,
+    "complete": 1,
+    "decoy_violations": [
+     [
+      "SA-04",
+      "SA-09"
+     ]
+    ],
+    "unmatched": [
+     {
+      "type": "repeated",
+      "event_ids": [
+       "SA-04",
+       "SA-09"
+      ],
+      "summary": "#1 TURBINE"
+     }
+    ]
+   },
+   "agent_findings": [
+    {
+     "type": "repeated",
+     "type_label": "同机组同设备接连出问题",
+     "event_ids": [
+      "SA-01",
+      "SA-07",
+      "SA-10"
+     ],
+     "unit_no": "#2",
+     "summary": "#2机A凝结水泵本班次连续3次异常：振动5.1→7.4mm/s、轴承温度升9℃、出现异音，持续恶化",
+     "suggestion": "立即切换B泵，通知汽机专工检查A泵轴承与振动，升级处理",
+     "evidence": [
+      {
+       "tool": "get_order",
+       "fact": "SA-01 08:10 A凝泵驱动端振动5.1mm/s，较上周3.2mm/s上升"
+      },
+      {
+       "tool": "get_order",
+       "fact": "SA-07 11:30 A凝泵电机侧轴承温度72℃，较早班升高9℃"
+      },
+      {
+       "tool": "get_order",
+       "fact": "SA-10 15:20 A凝泵驱动端振动升至7.4mm/s，就地有异音，申请切换B泵"
+      },
+      {
+       "tool": "compare_orders",
+       "fact": "SA-01与SA-10同机组同设备，共享“凝结水泵/振动超标”标签"
+      },
+      {
+       "tool": "unit_history",
+       "fact": "#2机CONDENSER本班次前无历史工单，属本班次新发并快速恶化"
+      }
+     ],
+     "valid_evidence": true
+    },
+    {
+     "type": "duplicate",
+     "type_label": "重复录入",
+     "event_ids": [
+      "SA-02",
+      "SA-05"
+     ],
+     "unit_no": "#1",
+     "summary": "#1炉B磨煤机出口温度高被重复录入两条，均为约92℃、已开冷风门调整",
+     "suggestion": "合并为一条工单，保留检修关注要求",
+     "evidence": [
+      {
+       "tool": "get_order",
+       "fact": "SA-02 08:40 B磨出口温度92℃，已开大冷风门"
+      },
+      {
+       "tool": "get_order",
+       "fact": "SA-05 B磨出口风粉温度约92℃，已调整冷风，请检修关注"
+      },
+      {
+       "tool": "compare_orders",
+       "fact": "SA-02与SA-05同机组同设备，共享“磨煤机/温度高”标签，数值一致"
+      }
+     ],
+     "valid_evidence": true
+    },
+    {
+     "type": "escalate",
+     "type_label": "建议升级",
+     "event_ids": [
+      "SA-10"
+     ],
+     "unit_no": "#2",
+     "summary": "SA-10振动7.4mm/s伴异音已需切泵，仍为“一般”等级，明显偏低",
+     "suggestion": "将SA-10升级并作为A凝泵恶化主工单跟踪",
+     "evidence": [
+      {
+       "tool": "get_order",
+       "fact": "SA-10振动升至7.4mm/s并出现异音，需切换至B泵运行"
+      },
+      {
+       "tool": "get_order",
+       "fact": "SA-01同设备振动已从3.2升至5.1mm/s，SA-07轴承温度同时升高9℃"
+      }
+     ],
+     "valid_evidence": true
+    },
+    {
+     "type": "watch",
+     "type_label": "提醒关注",
+     "event_ids": [
+      "SA-03"
+     ],
+     "unit_no": "#3",
+     "summary": "#3机B凝结水泵出口压力表就地与远传偏差0.15MPa，需校验并核实真实压力",
+     "suggestion": "校验压力表，同时用远传值核对泵实际出力",
+     "evidence": [
+      {
+       "tool": "get_order",
+       "fact": "SA-03 #3机B凝结水泵出口就地压力表与远传值偏差0.15MPa，申请校验"
+      }
+     ],
+     "valid_evidence": true
+    }
+   ],
+   "agent_notes": [],
+   "agent_status": "ok",
+   "duration_ms": 13260,
+   "tool_calls": 12,
+   "usage": {
+    "calls": 6,
+    "input_tokens": 19248,
+    "output_tokens": 1556,
+    "cache_hit_tokens": 15360
+   }
+  },
+  {
+   "shift_id": "SHIFT-B",
+   "agent": {
+    "planted": [
+     {
+      "type": "repeated",
+      "event_ids": [
+       "SB-01",
+       "SB-05",
+       "SB-09"
+      ],
+      "found": true,
+      "complete": true
+     },
+     {
+      "type": "repeated",
+      "event_ids": [
+       "SB-02",
+       "SB-07"
+      ],
+      "found": true,
+      "complete": true
+     }
+    ],
+    "found": 2,
+    "complete": 2,
+    "decoy_violations": [
+     [
+      "SB-03",
+      "SB-04"
+     ]
+    ],
+    "unmatched": [
+     {
+      "type": "escalate",
+      "event_ids": [
+       "SB-07"
+      ],
+      "summary": "SB-07轴向位移0.45mm伴推力瓦温度上升，仍按“一般”填报，等级偏低"
+     },
+     {
+      "type": "watch",
+      "event_ids": [
+       "SB-03",
+       "SB-04"
+      ],
+      "summary": "#2炉与#3炉吹灰器先后跳闸，标题相似但分属不同机组，非重复录入"
+     }
+    ]
+   },
+   "rule": {
+    "planted": [
+     {
+      "type": "repeated",
+      "event_ids": [
+       "SB-01",
+       "SB-05",
+       "SB-09"
+      ],
+      "found": true,
+      "complete": true
+     },
+     {
+      "type": "repeated",
+      "event_ids": [
+       "SB-02",
+       "SB-07"
+      ],
+      "found": true,
+      "complete": true
+     }
+    ],
+    "found": 2,
+    "complete": 2,
+    "decoy_violations": [],
+    "unmatched": [
+     {
+      "type": "repeated",
+      "event_ids": [
+       "SB-04",
+       "SB-12"
+      ],
+      "summary": "#3 BOILER"
+     }
+    ]
+   },
+   "agent_findings": [
+    {
+     "type": "repeated",
+     "type_label": "同机组同设备接连出问题",
+     "event_ids": [
+      "SB-02",
+      "SB-07"
+     ],
+     "unit_no": "#1",
+     "summary": "#1机轴向位移由0.28mm增至0.45mm，推力瓦温度同步升4℃，同设备同参数持续恶化",
+     "suggestion": "升级并通知汽机专工，加强轴向位移与推力瓦温度监视",
+     "evidence": [
+      {
+       "tool": "get_order",
+       "fact": "SB-02：#1机轴向位移0.28mm，较上月0.20mm增大，在报警值以内"
+      },
+      {
+       "tool": "get_order",
+       "fact": "SB-07：#1机轴向位移由早班0.28mm增大至0.45mm，推力瓦温度同步上升4℃"
+      },
+      {
+       "tool": "compare_orders",
+       "fact": "SB-02与SB-07同机组#1，共享设备标签“轴向位移”"
+      },
+      {
+       "tool": "unit_history",
+       "fact": "#1机TURBINE历史工单18条，近期有振动超标、效率下降等反复记录"
+      }
+     ],
+     "valid_evidence": true
+    },
+    {
+     "type": "repeated",
+     "type_label": "同机组同设备接连出问题",
+     "event_ids": [
+      "SB-01",
+      "SB-05",
+      "SB-09"
+     ],
+     "unit_no": "#4",
+     "summary": "#4主变本班次接连出现油温偏高、冷却器风扇停转、油位偏低，现象增多疑同源",
+     "suggestion": "按主变冷却系统整体排查，通知电气专工并加强油温油位监视",
+     "evidence": [
+      {
+       "tool": "get_order",
+       "fact": "SB-01：#4主变上层油温78℃，往日同负荷约70℃"
+      },
+      {
+       "tool": "get_order",
+       "fact": "SB-05：#4主变第3组冷却器两台风扇停转，电源开关在合位，待查电机"
+      },
+      {
+       "tool": "get_order",
+       "fact": "SB-09：#4主变本体油位计指示偏低，接近下限，未发现明显渗漏点"
+      },
+      {
+       "tool": "compare_orders",
+       "fact": "SB-01/SB-05、SB-01/SB-09均为同机组#4且共享“主变”标签"
+      }
+     ],
+     "valid_evidence": true
+    },
+    {
+     "type": "escalate",
+     "type_label": "建议升级",
+     "event_ids": [
+      "SB-07"
+     ],
+     "unit_no": "#1",
+     "summary": "SB-07轴向位移0.45mm伴推力瓦温度上升，仍按“一般”填报，等级偏低",
+     "suggestion": "建议升级为重要缺陷并立即通知专工复核",
+     "evidence": [
+      {
+       "tool": "get_order",
+       "fact": "SB-07填报等级为“一般”，但位移已由0.28mm升至0.45mm且推力瓦温度同步上升4℃"
+      },
+      {
+       "tool": "compare_orders",
+       "fact": "SB-02与SB-07同机组同设备，说明为同一测点持续恶化而非孤立事件"
+      }
+     ],
+     "valid_evidence": true
+    },
+    {
+     "type": "watch",
+     "type_label": "提醒关注",
+     "event_ids": [
+      "SB-03",
+      "SB-04"
+     ],
+     "unit_no": "#2",
+     "summary": "#2炉与#3炉吹灰器先后跳闸，标题相似但分属不同机组，非重复录入",
+     "suggestion": "交接班提醒两炉吹灰器分别检查，勿按重复工单合并",
+     "evidence": [
+      {
+       "tool": "compare_orders",
+       "fact": "SB-03与SB-04 same_unit=false（#2与#3），仅标题相似，文本相似度0.415"
+      }
+     ],
+     "valid_evidence": true
+    }
+   ],
+   "agent_notes": [],
+   "agent_status": "ok",
+   "duration_ms": 11210,
+   "tool_calls": 12,
+   "usage": {
+    "calls": 5,
+    "input_tokens": 15159,
+    "output_tokens": 1522,
+    "cache_hit_tokens": 12544
+   }
+  },
+  {
+   "shift_id": "SHIFT-C",
+   "agent": {
+    "planted": [
+     {
+      "type": "repeated",
+      "event_ids": [
+       "SC-01",
+       "SC-05",
+       "SC-10"
+      ],
+      "found": true,
+      "complete": true
+     },
+     {
+      "type": "duplicate",
+      "event_ids": [
+       "SC-04",
+       "SC-08"
+      ],
+      "found": true,
+      "complete": true
+     }
+    ],
+    "found": 2,
+    "complete": 2,
+    "decoy_violations": [
+     [
+      "SC-02",
+      "SC-09"
+     ],
+     [
+      "SC-02",
+      "SC-03"
+     ],
+     [
+      "SC-03",
+      "SC-09"
+     ]
+    ],
+    "unmatched": [
+     {
+      "type": "escalate",
+      "event_ids": [
+       "SC-10"
+      ],
+      "summary": "SC-10填报为一般，但压力波动幅度较SC-01扩大且已启动备用EH油泵，等级偏低"
+     },
+     {
+      "type": "watch",
+      "event_ids": [
+       "SC-02",
+       "SC-03",
+       "SC-09"
+      ],
+      "summary": "#1机本班次出现三条泄漏类工单：闭式水箱补水频繁、省煤器输灰管漏灰、厂房屋面雨水管漏水"
+     },
+     {
+      "type": "watch",
+      "event_ids": [
+       "SC-12"
+      ],
+      "summary": "#2机A给水泵再循环阀关闭后阀后温度偏高，判断内漏，可能影响给水系统"
+     }
+    ]
+   },
+   "rule": {
+    "planted": [
+     {
+      "type": "repeated",
+      "event_ids": [
+       "SC-01",
+       "SC-05",
+       "SC-10"
+      ],
+      "found": true,
+      "complete": true
+     },
+     {
+      "type": "duplicate",
+      "event_ids": [
+       "SC-04",
+       "SC-08"
+      ],
+      "found": true,
+      "complete": true
+     }
+    ],
+    "found": 2,
+    "complete": 2,
+    "decoy_violations": [],
+    "unmatched": []
+   },
+   "agent_findings": [
+    {
+     "type": "repeated",
+     "type_label": "同机组同设备接连出问题",
+     "event_ids": [
+      "SC-01",
+      "SC-05",
+      "SC-10"
+     ],
+     "unit_no": "#3",
+     "summary": "#3机EH油本班次接连三次异常：压力波动→油泵电流偏高4A→压力再次波动且幅度扩大至13.6–14.6MPa，已启备用泵",
+     "suggestion": "升级并通知汽机/热控专工，检查EH油泵与溢流阀，加强压力监视",
+     "evidence": [
+      {
+       "tool": "get_order",
+       "fact": "SC-01：EH油母管压力13.9–14.5MPa波动；SC-05：A EH油泵电流较平时高约4A，出口压力随之波动；SC-10：压力再次波动，幅度增大至13.6–14.6MPa，已启动备用EH油泵"
+      },
+      {
+       "tool": "compare_orders",
+       "fact": "SC-01与SC-10同属#3机，共同标签EH油、参数异常，文本相似度0.419（为同一问题再次发生而非重复录入）"
+      },
+      {
+       "tool": "unit_history",
+       "fact": "#3机DEH_CTRL本班次之前历史工单0条，属本班次新发且连续恶化"
+      }
+     ],
+     "valid_evidence": true
+    },
+    {
+     "type": "duplicate",
+     "type_label": "重复录入",
+     "event_ids": [
+      "SC-04",
+      "SC-08"
+     ],
+     "unit_no": "#2",
+     "summary": "#2机发电机氢气纯度两条工单内容一致：均由98%降至96.5%，均已安排排补氢",
+     "suggestion": "合并为一条工单，保留一条跟踪氢气纯度变化",
+     "evidence": [
+      {
+       "tool": "compare_orders",
+       "fact": "SC-04与SC-08同属#2机，文本相似度0.875，共同标签发电机、参数异常"
+      },
+      {
+       "tool": "get_order",
+       "fact": "两条原文均为“氢气纯度由98%降至96.5%，已安排排补氢”，数值与现象完全相同"
+      }
+     ],
+     "valid_evidence": true
+    },
+    {
+     "type": "escalate",
+     "type_label": "建议升级",
+     "event_ids": [
+      "SC-10"
+     ],
+     "unit_no": "#3",
+     "summary": "SC-10填报为一般，但压力波动幅度较SC-01扩大且已启动备用EH油泵，等级偏低",
+     "suggestion": "将SC-10提升为重要并通知专工，与SC-01、SC-05合并跟踪",
+     "evidence": [
+      {
+       "tool": "get_order",
+       "fact": "SC-10原文：压力再次波动，幅度增大至13.6–14.6MPa，已启动备用EH油泵；填报等级为一般"
+      },
+      {
+       "tool": "list_shift_orders",
+       "fact": "SC-10复核等级为重要，与填报的一般不一致"
+      }
+     ],
+     "valid_evidence": true
+    },
+    {
+     "type": "watch",
+     "type_label": "提醒关注",
+     "event_ids": [
+      "SC-02",
+      "SC-03",
+      "SC-09"
+     ],
+     "unit_no": "#1",
+     "summary": "#1机本班次出现三条泄漏类工单：闭式水箱补水频繁、省煤器输灰管漏灰、厂房屋面雨水管漏水",
+     "suggestion": "交接班提醒排查#1机漏点，重点确认闭式水箱补水频繁原因",
+     "evidence": [
+      {
+       "tool": "get_order",
+       "fact": "SC-02：闭式冷却水箱水位下降较快，一个班次补水三次，查找漏点"
+      },
+      {
+       "tool": "list_shift_orders",
+       "fact": "SC-03省煤器输灰管漏灰、SC-09厂房屋面雨水管漏水，均为#1机泄漏类工单"
+      }
+     ],
+     "valid_evidence": true
+    },
+    {
+     "type": "watch",
+     "type_label": "提醒关注",
+     "event_ids": [
+      "SC-12"
+     ],
+     "unit_no": "#2",
+     "summary": "#2机A给水泵再循环阀关闭后阀后温度偏高，判断内漏，可能影响给水系统",
+     "suggestion": "交接班提醒关注阀后温度趋势，安排检查再循环阀密封",
+     "evidence": [
+      {
+       "tool": "get_order",
+       "fact": "SC-12原文：A给水泵再循环阀关闭后阀后温度偏高，判断内漏，标签含泄漏、温度高"
+      }
+     ],
+     "valid_evidence": true
+    }
+   ],
+   "agent_notes": [],
+   "agent_status": "ok",
+   "duration_ms": 13679,
+   "tool_calls": 12,
+   "usage": {
+    "calls": 6,
+    "input_tokens": 19128,
+    "output_tokens": 1660,
+    "cache_hit_tokens": 16256
+   }
+  }
+ ]
+}

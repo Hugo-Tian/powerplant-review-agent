@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
-import { confirmEmergency, fetchDispatchOverview, runDispatchFocus } from '../api.js'
+import { confirmEmergency, fetchDispatchOverview, fetchShiftLatest, runDispatchFocus, runShiftReview } from '../api.js'
 
 const props = defineProps({ reviewer: String, llm: Object })
 const emit = defineEmits(['update:reviewer', 'open'])
@@ -13,6 +13,10 @@ const notice = ref('')
 const comments = ref({})
 const batchLimit = ref(6)
 const batch = ref(null)
+const shift = ref(null)
+const shiftLimit = ref(20)
+const typeOrder = { repeated: 0, duplicate: 1, escalate: 2, watch: 3 }
+const shiftFindings = computed(() => [...(shift.value?.findings || [])].sort((a, b) => typeOrder[a.type] - typeOrder[b.type]))
 
 const formatTime = v => v ? new Date(v).toLocaleString('zh-CN', { hour12: false }) : ''
 const who = p => `${p.role || ''}${p.name && p.name !== p.user_id ? ' ' + p.name : ''}`.trim() || p.user_id
@@ -23,7 +27,15 @@ async function run(name, fn) {
   error.value = ''
   try { await fn() } catch (e) { error.value = e.message } finally { busy.value = '' }
 }
-const refresh = () => run('refresh', async () => { data.value = await fetchDispatchOverview() })
+const refresh = () => run('refresh', async () => {
+  data.value = await fetchDispatchOverview()
+  shift.value = await fetchShiftLatest().catch(() => null)
+})
+const reviewShift = () => run('shift', async () => {
+  notice.value = ''
+  shift.value = await runShiftReview(Math.max(2, Math.min(60, Math.round(Number(shiftLimit.value) || 20))))
+  notice.value = `值班长分析了最近 ${shift.value.event_ids.length} 条工单，提出 ${shift.value.findings.length} 条发现。`
+})
 
 const decide = (s, confirmed) => run(`decide-${s.event_id}`, async () => {
   notice.value = ''
@@ -91,6 +103,27 @@ onMounted(refresh)
           <button @click="decide(s, false)" :disabled="!!busy">不是紧急</button>
         </div>
       </article>
+    </section>
+
+    <section class="learn-section" aria-labelledby="h-title">
+      <header>
+        <h2 id="h-title">值班长报告</h2>
+        <p>把一个班次的工单放在一起看：同一机组的同一设备接连出问题、重复录入、结合上下文应升级的工单。只是建议，不会自动改等级或推送。</p>
+      </header>
+      <div class="row-buttons tight batch-row">
+        <label>分析最近<input v-model="shiftLimit" type="number" min="2" max="60" aria-label="分析最近工单条数" />条工单</label>
+        <button class="primary" @click="reviewShift" :disabled="!!busy || !llm?.enabled">{{ busy === 'shift' ? '值班长分析中…' : '值班长分析' }}</button>
+      </div>
+      <template v-if="shift">
+        <p class="fine">{{ formatTime(shift.created_at) }} · {{ shift.event_ids.length }} 条工单 · {{ (shift.duration_ms / 1000).toFixed(1) }} 秒<template v-if="shift.summary"> · {{ shift.summary }}</template></p>
+        <p v-if="!shiftFindings.length" class="empty-line">这个班次没有发现需要提醒的关联。</p>
+        <article v-for="f in shiftFindings" :key="f.type + f.event_ids.join()" class="duty-card" :class="{ 'warning-card': f.type !== 'watch' }">
+          <div class="duty-head"><b>{{ f.type_label }}</b><span class="fine">{{ f.unit_no }}</span></div>
+          <p>{{ f.summary }}</p>
+          <p>建议：{{ f.suggestion }}</p>
+          <p class="fine">涉及：<template v-for="(e, i) in f.event_ids" :key="e">{{ i ? '、' : '' }}<button class="link-title" @click="emit('open', e)">{{ e }}</button></template></p>
+        </article>
+      </template>
     </section>
 
     <section class="learn-section" aria-labelledby="b-title">
