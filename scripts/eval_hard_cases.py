@@ -106,6 +106,8 @@ def main():
                        "triage_reasons": pred["triage"]["reasons"],
                        "device_tags": [t["code"] for t in pred["tags"] if t["category"] == "device_type"],
                        "effective_level": pred.get("effective_level"),
+                       "states": (pred.get("analysis") or {}).get("states") or [],
+                       "true_state": case.get("true_state"),
                        "truth_recipients": sorted(u for u in USERS if truth[u][0] >= THRESHOLD),
                        "rule_recipients": sorted(u for u in USERS if preds[u]["score"] >= THRESHOLD)}
                 if roles:
@@ -209,6 +211,21 @@ def main():
                            "mismatches": [{k: r[k] for k in ("event_id", "filed_level", "effective_level", "urgency_level",
                                                              "final_level", "true_level")}
                                           for r in lv if r["final_level"] != r["true_level"]]}
+    st = {r["event_id"]: r for r in rows if r.get("true_state")}  # 每条工单一行（状态与人无关）
+    if st:  # 工单理解给出的功能状态：取最严重的一项，没有输出算 none
+        from core.llm import worst_state
+        pairs = [(r["true_state"], worst_state(r["states"]) or "none") for r in st.values()]
+        confusion = {}
+        for t, p in pairs:
+            confusion.setdefault(t, {}).setdefault(p, 0)
+            confusion[t][p] += 1
+        report["state"] = {"cases": len(pairs), "agree": sum(t == p for t, p in pairs),
+                           "failed_true": sum(t == "failed" for t, _ in pairs),
+                           "failed_found": sum(t == p == "failed" for t, p in pairs),
+                           "failed_false": sum(p == "failed" != t for t, p in pairs), "confusion": confusion,
+                           "wrong": [{"event_id": e, "true": r["true_state"], "pred": worst_state(r["states"]),
+                                      "states": r["states"]} for e, r in st.items()
+                                     if r["true_state"] != (worst_state(r["states"]) or "none")]}
     if roles:  # 假设值班人员对“疑似紧急”的判断都正确：真紧急确认后，本机组人员按规程须推送
         real = {r["event_id"] for r in lv if r.get("suspected") and r["true_level"] == "紧急"}
         own = {c["event_id"] for c in cases if c.get("unit_no") == "#1"}  # 三位评测用户都负责 #1

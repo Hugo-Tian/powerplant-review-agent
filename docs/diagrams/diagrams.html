@@ -147,7 +147,7 @@
   <div class="layer">
     <div class="tag">评测与<br>验证</div>
     <div class="row">
-      <div class="box flex1"><b>困难工单集 + 四批留出集</b><small>79 条刻意构造的难例（俗称、地点词、字段填错、等级低估、其他机组紧急）；四批留出集各在相应改动前提交</small></div>
+      <div class="box flex1"><b>困难工单集 + 五批留出集</b><small>95 条刻意构造的难例（俗称、地点词、字段填错、等级低估、其他机组紧急、冗余失去）；五批留出集各在相应改动前提交</small></div>
       <div class="arrow"></div>
       <div class="box flex1"><b>模拟审核员</b><small>按推送规程给出标准答案，用于在没有真实审核数据时检验流程</small></div>
       <div class="arrow"></div>
@@ -234,12 +234,13 @@
       <div class="bar" style="grid-template-columns:150px 1fr 56px"><span>按岗位调查</span><div class="track"><div class="fill hi" style="width:87.5%"></div></div><b>42/48</b></div>
       <div class="bar" style="grid-template-columns:150px 1fr 56px"><span>+ 值班确认</span><div class="track"><div class="fill ok" style="width:93.75%"></div></div><b>45/48</b></div>
       <div class="hint" style="margin-top:8px">另外四批（不算独立）：按岗位 188/189，单智能体 187/189。“值班确认”假设确认都正确，是上限。</div>
-      <h3 style="margin-top:12px">紧急程度：6 条真紧急</h3>
+      <h3 style="margin-top:12px">紧急程度：六批 33 条真紧急（加入失效 / 劣化后）</h3>
       <div class="em3">
-        <div style="background:var(--green-soft)"><span class="big">3</span> 条<br>自动按规程推送</div>
-        <div style="background:var(--amber-soft)"><span class="big">2</span> 条<br>转值班人员确认</div>
-        <div style="background:#f6e1dd"><span class="big">1</span> 条<br>漏判，待改进</div>
+        <div style="background:var(--green-soft)"><span class="big">25</span> 条<br>自动按规程推送</div>
+        <div style="background:var(--amber-soft)"><span class="big">8</span> 条<br>转值班人员确认</div>
+        <div style="background:#f6e1dd"><span class="big">0</span> 条<br>漏判（此前 1 条）</div>
       </div>
+      <div class="hint" style="margin-top:6px">疑似紧急误报 7 条。此前版本为 27 / 5 / 1。失效 / 劣化的用法在看过结果后调整过，不算独立检验。</div>
     </div>
     <div style="display:grid; gap:14px; align-content:start">
       <div class="card">
@@ -272,7 +273,7 @@
       <div class="card">
         <h3>评测怎么做的</h3>
         <ul>
-          <li>79 条单条难例 + 3 个班次</li>
+          <li>95 条单条难例 + 3 个班次</li>
           <li>每批留出题在相应改动前提交，git 时间为证</li>
           <li>失败的版本也报告，并据此改方案</li>
           <li>专工盲评表已就绪</li>

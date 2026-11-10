@@ -80,6 +80,9 @@ def triage(score: float, tags: list[dict], analysis, *, body: Optional[str] = No
         if analysis.level_review:
             r = analysis.level_review
             reasons.append(f"大模型建议把等级从「{r['from_level']}」上调为「{r['to_level']}」")
+        failed = [s for s in getattr(analysis, "states", None) or [] if s["severity"] == "failed"]
+        if failed:
+            reasons.append("原文描述功能已失去（失效）：" + "；".join(f"{s['object']}“{s['span']}”" for s in failed[:2]))
         llm_only = [t["name"] for t in tags if t.get("source") == "llm" and t["category"] == "device_type"]
         if llm_only:
             reasons.append(f"大模型识别出规则未覆盖的设备：{'、'.join(llm_only)}")

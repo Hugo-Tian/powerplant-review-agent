@@ -183,6 +183,10 @@ th:first-child, td:first-child { padding-left: 20px; }
 .fp-block small { font-size: 12px; }
 .fp-block.amber { background: var(--amber-bg); border-color: var(--amber); color: #5e4300; }
 .fp-block.ai-review { background: var(--ai-bg); border-color: var(--ai); color: #3b2f6e; }
+.state-list { margin: 4px 0 0; padding-left: 18px; }
+.state-list li { margin: 2px 0; }
+.state-list .state-failed b { color: var(--red); }
+.state-list .state-degraded b { color: var(--amber-text); }
 .fp-block.green { background: var(--green-bg); border-color: var(--green); color: #1f5c3b; margin-bottom: 4px; }
 .fp-section { padding: 16px 20px 0; }
 .fp-section h3 { font-size: 13px; margin-bottom: 10px; color: var(--ink-2); }

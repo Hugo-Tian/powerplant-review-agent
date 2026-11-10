@@ -569,6 +569,14 @@ onMounted(() => {
                 <p>{{ selected.latest_prediction.analysis.level_review.reason }}</p>
                 <small>原文依据：“{{ selected.latest_prediction.analysis.level_review.evidence }}”</small>
               </section>
+              <section v-if="selected.latest_prediction.analysis?.states?.length" class="fp-block" aria-label="功能状态">
+                <h3>功能状态（工单理解）</h3>
+                <ul class="state-list">
+                  <li v-for="s in selected.latest_prediction.analysis.states" :key="s.object + s.span" :class="'state-' + s.severity">
+                    <b>{{ { failed: '失效', degraded: '劣化', normal: '正常' }[s.severity] }}</b> {{ s.object }}：“{{ s.span }}”
+                  </li>
+                </ul>
+              </section>
               <p v-if="selected.latest_prediction.analysis?.status === 'error'" class="message error">大模型调用失败，本条已退回规则提取：{{ selected.latest_prediction.analysis.error }}</p>
 
               <section class="fp-section">

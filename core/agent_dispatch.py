@@ -31,7 +31,7 @@ from core.agent_openjiuwen import _api_base, _jw_provider, _run_coro, available,
 from core.knowledge import lookup
 from core.policy import policy_view
 
-AGENT_VERSION = "dispatch-roles-v3-openjiuwen"
+AGENT_VERSION = "dispatch-roles-v4-states-openjiuwen"
 ROLE_BUDGET = 6
 MAX_ITERATIONS = 10
 LEVELS = ["建议", "一般", "重要", "紧急"]
@@ -178,7 +178,8 @@ def order_view(order: dict, prediction: Optional[dict]) -> tuple[dict, str]:
     tags = [{"code": t["code"], "name": t["name"], "category": t["category"]} for t in p.get("tags", [])]
     data = {"event_id": order["event_id"], "title": order["title"], "content": order.get("content", ""),
             "level": order.get("level"), "unit_no": order.get("unit_no"), "device_type_field": order.get("device_type_name"),
-            "tags": tags, "llm_level_review": (p.get("analysis") or {}).get("level_review")}
+            "tags": tags, "llm_level_review": (p.get("analysis") or {}).get("level_review"),
+            "llm_states": (p.get("analysis") or {}).get("states") or []}
     return data, f"{order['title']}（{order.get('level')}，{order.get('unit_no') or '机组未填'}），{len(tags)} 个标签"
 
 
@@ -449,7 +450,9 @@ class RoleDispatchAgent:
                               "usage": t.usage}
         ups = [r["result"]["escalation"] for r in role_out.values() if r["result"] and r["result"]["escalation"]]
         dispatch = aggregate(order, users, role_out, base_level)
-        suspected = base_level != "紧急" and (agent_says or any(u["level"] == "紧急" for u in ups))
+        failed_states = [s for s in ((prediction or {}).get("analysis") or {}).get("states") or []
+                         if s.get("severity") == "failed"]
+        suspected = base_level != "紧急" and (agent_says or any(u["level"] == "紧急" for u in ups) or bool(failed_states))
         own = [u["user_id"] for u in users if relation(order, u["responsible_units"]) == "own_unit"]
         ok = sum(1 for r in role_out.values() if r["status"] == "ok")
         status = "ok" if ok == len(role_out) else ("partial" if ok else "error")
@@ -459,6 +462,7 @@ class RoleDispatchAgent:
                 "suspected_emergency": {"flag": suspected, "status": "pending" if suspected else None,
                                         "by_urgency_agent": agent_says,
                                         "by_roles": [u for u in ups if u["level"] == "紧急"],
+                                        "by_states": failed_states if base_level != "紧急" else [],
                                         "would_notify": own if suspected and order.get("unit_no") else []},
                 "escalations": ups, "urgency": urgency, "roles": role_out, **dispatch,
                 "tool_calls": sum(r["tool_calls"] for r in role_out.values()),

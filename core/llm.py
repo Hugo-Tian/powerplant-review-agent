@@ -31,7 +31,7 @@ from core.nlp import (DEVICE_TYPE_DICT, FAULT_TYPE_DICT, KEYWORD_DICT,
 
 logger = logging.getLogger(__name__)
 
-PROMPT_VERSION = "order-analyzer-v1"
+PROMPT_VERSION = "order-analyzer-v2b"
 LEVELS = ["建议", "一般", "重要", "紧急"]
 CATEGORIES = {
     "device_type": DEVICE_TYPE_DICT,
@@ -90,11 +90,16 @@ def remove_term(term: str, category: str) -> None:
 def vocab_hash() -> str:
     return hashlib.sha256(_vocab_text().encode("utf-8")).hexdigest()[:12]
 
-SYSTEM_PROMPT = """你是火电厂运维工单分析助手。阅读一条工单，完成三件事，只依据工单原文，不推断原文没有写的信息。
+SYSTEM_PROMPT = """你是火电厂运维工单分析助手。阅读一条工单，完成四件事，只依据工单原文，不推断原文没有写的信息。
 
 1. tags：从【标签词表】中选出工单涉及的标签。code 必须是词表中已有的代码；span 必须是原文中逐字出现的片段（可以是同义说法，例如原文"汽机"对应 TURBINE）。
 2. new_terms：原文中出现、但词表没有覆盖的重要设备、部件、故障或厂家名称，最多 5 个。term 和 span 都必须逐字来自原文。
 3. level_review：判断工单当前等级是否偏低。等级从低到高为 建议 < 一般 < 重要 < 紧急。只有原文出现明确的安全或停机风险证据（如着火、跳机、人身伤害、保护动作、严重泄漏、参数持续超限）时才建议上调；不要下调。不需要调整时 suggested_level 填当前等级。evidence 必须逐字来自原文。
+4. states：工单中出问题的每个设备或系统，判断它的功能状态 severity（只做记录，不影响上面的等级判断）：
+   - failed：该系统的功能已经失去，包括冗余全部失去（主、备都不可用，两套 / 两路 / 两个通道都故障，备用联启失败，保护全部退出）；
+   - degraded：功能还在但能力下降、冗余减少（单个通道或单台设备故障但备用正常运行）、参数趋势变坏但未失去功能，或单个部件损坏已隔离；
+   - normal：设备本身正常，只是测点、表计、探头等测量环节故障，或只是例行检查。
+   object 是该设备或系统在原文中的名称，span 是体现状态的原文片段，二者都必须逐字来自原文。
 
 confidence 取 0~1，表示你对该判断的把握。"""
 
@@ -118,8 +123,13 @@ OUTPUT_SCHEMA = {
             "evidence": {"type": "string"},
             "confidence": {"type": "number"}},
             "required": ["suggested_level", "reason", "evidence", "confidence"]},
+        "states": {"type": "array", "items": {"type": "object", "properties": {
+            "object": {"type": "string"},
+            "severity": {"type": "string", "enum": ["failed", "degraded", "normal"]},
+            "span": {"type": "string"}},
+            "required": ["object", "severity", "span"]}},
     },
-    "required": ["tags", "new_terms", "level_review"],
+    "required": ["tags", "new_terms", "level_review", "states"],
 }
 
 
@@ -133,7 +143,7 @@ def _vocab_text() -> str:
 
 def build_user_prompt(text: str, level: str) -> str:
     return (f"【标签词表】\n{_vocab_text()}\n\n【当前等级】{level}\n\n【工单原文】\n{text}\n\n"
-            "请按要求输出 JSON：{\"tags\": [...], \"new_terms\": [...], \"level_review\": {...}}")
+            "请按要求输出 JSON：{\"tags\": [...], \"new_terms\": [...], \"level_review\": {...}, \"states\": [...]}")
 
 
 # ── provider config & client ───────────────────────────────────────────────
@@ -318,6 +328,7 @@ class OrderAnalysis:
     tags: list[ExtractedTag] = field(default_factory=list)
     new_terms: list[dict] = field(default_factory=list)
     level_review: Optional[dict] = None           # only present when it raises the level
+    states: list[dict] = field(default_factory=list)  # [{object, severity failed|degraded|normal, span}]
     dropped: list[dict] = field(default_factory=list)
     model: Optional[str] = None
     prompt_version: str = PROMPT_VERSION
@@ -355,6 +366,33 @@ def term_rejection(term: str, text: str, known_words: set, category) -> Optional
     if len(term) < 2 or len(term) > TERM_MAX_LEN:
         return "新词过短或是长短语"
     return None
+
+
+SEVERITIES = ("failed", "degraded", "normal")
+SEVERITY_LABELS = {"failed": "失效", "degraded": "劣化", "normal": "正常"}
+
+
+def validate_states(raw: dict, text: str, dropped: list) -> list[dict]:
+    """Keep states whose object and span are quoted from the text and whose severity is known."""
+    out, seen = [], set()
+    for s in (raw.get("states") or [])[:6]:
+        if not isinstance(s, dict):
+            continue
+        obj, sev, span = str(s.get("object", "")).strip(), s.get("severity"), str(s.get("span", "")).strip()
+        if sev not in SEVERITIES:
+            dropped.append({"item": s, "why": "状态取值无效"})
+        elif not obj or obj not in text or not span or span not in text:
+            dropped.append({"item": s, "why": "状态的设备或原文片段不在原文"})
+        elif (obj, sev) not in seen:
+            seen.add((obj, sev))
+            out.append({"object": obj, "severity": sev, "span": span})
+    return out
+
+
+def worst_state(states: list[dict]) -> Optional[str]:
+    """failed > degraded > normal; None when there is no state."""
+    found = {s.get("severity") for s in states or []}
+    return next((s for s in SEVERITIES if s in found), None)
 
 
 def validate(raw: dict, text: str, level: str) -> tuple[list[ExtractedTag], list[dict], Optional[dict], list[dict]]:
@@ -443,7 +481,8 @@ class OrderAnalyzer:
             if self.cache_set:
                 self.cache_set(key, raw)
         tags, terms, review, dropped = validate(raw, text, level)
-        return OrderAnalysis(status="ok", tags=tags, new_terms=terms, level_review=review,
+        states = validate_states(raw, text, dropped)
+        return OrderAnalysis(status="ok", tags=tags, new_terms=terms, level_review=review, states=states,
                              dropped=dropped, model=self.config.model, cached=cached,
                              duration_ms=int((time.monotonic() - start) * 1000))
 

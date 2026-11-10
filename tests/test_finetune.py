@@ -52,6 +52,7 @@ class FinetuneTests(unittest.TestCase):
         self.assertEqual([n["term"] for n in out["new_terms"]], ["主油泵"])  # 驳回的新词被删掉
         self.assertEqual(out["level_review"]["suggested_level"], "紧急")
         self.assertEqual(out["level_review"]["evidence"], "持续下降")
+        self.assertEqual(out["states"], [])  # 线上输出的状态原样作为目标（这条没有）
         self.assertEqual(s["meta"]["label_source"], "human")
         self.assertFalse(s["meta"]["synthetic_order"])
         self.assertEqual(ft.check_sample(s), [])

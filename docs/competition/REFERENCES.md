@@ -16,28 +16,29 @@
 7. Cohen J. A coefficient of agreement for nominal scales. Educational and Psychological Measurement, 1960, 20(1): 37–46.（专工盲评中专工之间一致程度的 kappa 系数）
 8. Hu E J, Shen Y, Wallis P, et al. LoRA: Low-Rank Adaptation of Large Language Models. ICLR 2022. arXiv:2106.09685.（本地模型微调）
 9. Dettmers T, Pagnoni A, Holtzman A, Zettlemoyer L. QLoRA: Efficient Finetuning of Quantized LLMs. NeurIPS 2023. arXiv:2305.14314.（显存不足时的 4 位量化微调）
+10. Bikaun T K, French T, Stewart M, Liu W, Hodkiewicz M. MaintIE: A Fine-Grained Annotation Schema and Benchmark for Information Extraction from Maintenance Short Texts. LREC-COLING 2024: 10939–10951. 数据：https://github.com/nlp-tlp/maintie （MIT）。（功能状态“失效 / 劣化 / 正常”的分类参考）
 
 ## 三、行业规定
 
-10. 《电力监控系统安全防护规定》，国家发展和改革委员会令 2014 年第 14 号。（部署位置：管理信息大区，不接入生产控制大区）
+11. 《电力监控系统安全防护规定》，国家发展和改革委员会令 2014 年第 14 号。（部署位置：管理信息大区，不接入生产控制大区）
 
 ## 四、软件与服务
 
-11. Pedregosa F, et al. Scikit-learn: Machine Learning in Python. Journal of Machine Learning Research, 2011, 12: 2825–2830.
-12. Virtanen P, et al. SciPy 1.0: Fundamental Algorithms for Scientific Computing in Python. Nature Methods, 2020, 17: 261–272.
-13. jieba 中文分词：https://github.com/fxsjy/jieba
-14. FastAPI：https://fastapi.tiangolo.com
-15. Vue.js：https://vuejs.org
-16. SQLite：https://sqlite.org
-17. Playwright：https://playwright.dev
-18. DeepSeek API 文档：https://api-docs.deepseek.com
-19. Hugging Face Transformers：https://github.com/huggingface/transformers ；PEFT：https://github.com/huggingface/peft
+12. Pedregosa F, et al. Scikit-learn: Machine Learning in Python. Journal of Machine Learning Research, 2011, 12: 2825–2830.
+13. Virtanen P, et al. SciPy 1.0: Fundamental Algorithms for Scientific Computing in Python. Nature Methods, 2020, 17: 261–272.
+14. jieba 中文分词：https://github.com/fxsjy/jieba
+15. FastAPI：https://fastapi.tiangolo.com
+16. Vue.js：https://vuejs.org
+17. SQLite：https://sqlite.org
+18. Playwright：https://playwright.dev
+19. DeepSeek API 文档：https://api-docs.deepseek.com
+20. Hugging Face Transformers：https://github.com/huggingface/transformers ；PEFT：https://github.com/huggingface/peft
 
 第三方软件许可见仓库根目录 `THIRD_PARTY_NOTICES.md`。
 
 ## 五、作者既有工作
 
-20. 田贵恒.《电厂工单数据智能推送模型研究与实现》. 本科毕业设计论文, 2026.（标签提取、四维评分 v1、行为画像公式与原系统来源于此，不申报为本次贡献，见《既有基础与新增贡献说明》）
+21. 田贵恒.《电厂工单数据智能推送模型研究与实现》. 本科毕业设计论文, 2026.（标签提取、四维评分 v1、行为画像公式与原系统来源于此，不申报为本次贡献，见《既有基础与新增贡献说明》）
 
 ## 六、本作品内的配套文档
 

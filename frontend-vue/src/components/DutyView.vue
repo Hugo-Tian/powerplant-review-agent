@@ -80,7 +80,7 @@ onMounted(refresh)
     <section class="learn-section" aria-labelledby="s-title">
       <header>
         <h2 id="s-title">待确认的疑似紧急<span v-if="data?.suspected.length" class="count-badge">{{ data.suspected.length }}</span></h2>
-        <p>紧急程度智能体（或岗位代理）判为紧急、但等级复核没有判出的工单，不会自动推给所有人。请判断：确认后按推送规程推送本机组各专业。</p>
+        <p>紧急程度智能体（或岗位代理）判为紧急、或工单理解判为功能失效，但等级复核没有判出紧急的工单，不会自动推给所有人。请判断：确认后按推送规程推送本机组各专业。</p>
       </header>
       <p v-if="data && !data.suspected.length" class="empty-line">现在没有待确认的疑似紧急。</p>
       <article v-for="s in data?.suspected || []" :key="s.event_id" class="duty-card warning-card" :aria-label="`疑似紧急 ${s.title}`">
@@ -96,6 +96,7 @@ onMounted(refresh)
         <p v-if="s.urgency_span">原文依据：“{{ s.urgency_span }}”</p>
         <p v-if="s.urgency_reason" class="fine">{{ s.urgency_reason }}</p>
         <p v-for="r in s.by_roles" :key="r.span" class="fine">岗位代理上报：{{ r.level }}，原文“{{ r.span }}”</p>
+        <p v-for="f in s.by_states || []" :key="f.object + f.span" class="fine">工单理解判为失效：{{ f.object }}，原文“{{ f.span }}”</p>
         <p>确认后通知：{{ s.would_notify.length ? people(s.would_notify) : '本系统中没有负责该机组的人员' }}</p>
         <div class="row-buttons tight">
           <input v-model="comments[s.event_id]" class="comment" maxlength="200" placeholder="说明（可选）" :aria-label="`说明 ${s.event_id}`" />

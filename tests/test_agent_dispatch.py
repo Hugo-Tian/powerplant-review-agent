@@ -25,6 +25,7 @@ if HAS_JW:
     from core.llm import LLMClient, LLMConfig
     from demo_api import create_app
     from tests.test_agent import ScriptedModel
+    from tests.test_llm import openai_transport
     from tests.test_agent_openjiuwen import _free_port
 
 ORDER = {"event_id": "T-DISPATCH-1", "title": "【模拟】#1机3号瓦轴振升高",
@@ -113,11 +114,13 @@ if HAS_JW:
 
 @unittest.skipUnless(HAS_JW, "openjiuwen 未安装（需要 Python 3.11-3.13）")
 class DispatchAgentTests(unittest.TestCase):
-    def dispatch(self, urgency, after=None):
-        """Run urgency + role dispatch on ORDER; ``after(client)`` runs follow-up calls in the same app."""
+    def dispatch(self, urgency, after=None, analysis=None):
+        """Run urgency + role dispatch on ORDER; ``after(client)`` runs follow-up calls in the same app;
+        ``analysis``: answer of the order-understanding call (default: that call fails)."""
         with FakeAgentsOpenAI(dict(ROLE_SCRIPTS, urgency=urgency)) as fake, TemporaryDirectory() as tmp:
             cfg = LLMConfig("openai", "k", "deepseek-flash", f"http://127.0.0.1:{fake.port}/v1")
-            app = create_app(Path(tmp) / "t.sqlite3", llm_config=cfg, llm_client=LLMClient(cfg, ScriptedModel([]).transport()))
+            transport = openai_transport(analysis, []) if analysis else ScriptedModel([]).transport()
+            app = create_app(Path(tmp) / "t.sqlite3", llm_config=cfg, llm_client=LLMClient(cfg, transport))
             with TestClient(app) as c:
                 for uid, role, unit, devices in USERS:
                     c.post("/users", json={"user_id": uid, "role": role, "responsible_units": [unit],
@@ -161,6 +164,19 @@ class DispatchAgentTests(unittest.TestCase):
         pushed_now = {p["user_id"] for p in run["people"] if p["currently_pushed"]}
         self.assertEqual({p["user_id"] for p in run["missed"]}, {"u-turbine-1", "u-turbine-2"} - pushed_now)
         self.assertEqual({p["user_id"] for p in run["extra"]}, {"u-boiler-1"} & pushed_now)
+
+    def test_failed_state_goes_to_duty_confirmation(self):
+        analysis = {"tags": [], "new_terms": [], "level_review": {"suggested_level": "一般", "reason": "", "evidence": "",
+                                                                  "confidence": 0.5},
+                    "states": [{"object": "汽轮机", "severity": "failed", "span": "轴振升高至 90μm"}]}
+        run, urg, overview = self.dispatch(urgency_script("重要", "轴振升高至 90μm"), analysis=analysis,
+                                           after=lambda c: c.get("/dispatch/overview").json())
+        self.assertEqual(urg["level"], "重要")  # 紧急程度智能体没判紧急
+        self.assertEqual(run["level"], "一般")
+        self.assertEqual(run["suspected_emergency"]["status"], "pending")  # 但工单理解判为失效：转值班人员确认
+        self.assertEqual(run["suspected_emergency"]["by_states"], analysis["states"])
+        self.assertFalse(run["fast_path"]["triggered"])
+        self.assertEqual(overview["suspected"][0]["by_states"], analysis["states"])
 
     def test_agent_only_emergency_waits_for_duty_staff(self):
         def confirm(c):

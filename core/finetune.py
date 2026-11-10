@@ -72,7 +72,8 @@ def analysis_target(result: dict, level: str, *, rejected_terms: set, duty: Opti
         review = {"suggested_level": "紧急", "reason": "值班人员确认为紧急。" + (duty.get("comment") or ""),
                   "evidence": duty.get("span") or review["evidence"], "confidence": 0.9}
         human.append("值班人员确认紧急")
-    return {"tags": tags, "new_terms": terms, "level_review": review}, human
+    states = [{k: s[k] for k in ("object", "severity", "span")} for s in a.get("states") or []]
+    return {"tags": tags, "new_terms": terms, "level_review": review, "states": states}, human
 
 
 def analysis_sample(order: dict, result: dict, *, rejected_terms: set, duty: Optional[dict], val_ratio: float) -> Optional[dict]:
@@ -131,7 +132,7 @@ def check_sample(s: dict) -> list[str]:
         return problems + ["assistant 不是 JSON"]
     task = (s.get("meta") or {}).get("task")
     if task == "order_analysis":
-        if set(out) != {"tags", "new_terms", "level_review"}:
+        if set(out) != {"tags", "new_terms", "states", "level_review"}:
             problems.append("order_analysis 字段不对")
         elif out["level_review"].get("suggested_level") not in LEVELS:
             problems.append("suggested_level 不在等级表中")

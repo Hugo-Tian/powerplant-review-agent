@@ -121,7 +121,8 @@ class ReviewToolbox:
                 "unit_no": self.order.get("unit_no"),
                 "tags": [{"code": t["code"], "name": t["name"], "category": t["category"],
                           "from_llm": bool(t.get("llm") or t.get("source") == "llm")} for t in p["tags"]],
-                "llm_level_review": (p.get("analysis") or {}).get("level_review")}
+                "llm_level_review": (p.get("analysis") or {}).get("level_review"),
+            "llm_states": (p.get("analysis") or {}).get("states") or []}
         return data, f"{self.order['title']}（{self.order.get('level')}，{self.order.get('unit_no') or '机组未填'}），{len(p['tags'])} 个标签"
 
     def t_get_prediction(self):

@@ -7,7 +7,7 @@ import httpx
 from fastapi.testclient import TestClient
 
 from core.inference import PushPredictor, UserProfile, WorkOrder
-from core.llm import LLMClient, LLMConfig, OrderAnalyzer, validate
+from core.llm import SYSTEM_PROMPT, LLMClient, LLMConfig, OrderAnalyzer, validate, validate_states, worst_state
 from demo_api import create_app
 
 TEXT = "#2机组汽机轴承振动大，现场发现油管漏油并有冒烟着火迹象，已切换备用\n检查轴瓦温度"
@@ -77,6 +77,23 @@ class ValidationTests(unittest.TestCase):
         noev = dict(ANSWER, level_review={"suggested_level": "紧急", "reason": "x", "evidence": "爆炸", "confidence": 1})
         self.assertIsNone(validate(noev, TEXT, "一般")[2])
 
+    def test_states_must_quote_text_and_use_known_severity(self):
+        raw = {"states": [{"object": "汽机", "severity": "degraded", "span": "轴承振动大"},
+                          {"object": "油管", "severity": "failed", "span": "冒烟着火迹象"},
+                          {"object": "油管", "severity": "failed", "span": "冒烟着火迹象"},      # duplicate
+                          {"object": "主油箱", "severity": "failed", "span": "漏油"},            # object not in text
+                          {"object": "汽机", "severity": "broken", "span": "漏油"},              # unknown severity
+                          "garbage"]}
+        dropped = []
+        states = validate_states(raw, TEXT, dropped)
+        self.assertEqual([(s["object"], s["severity"]) for s in states], [("汽机", "degraded"), ("油管", "failed")])
+        self.assertEqual(sorted(d["why"] for d in dropped), ["状态取值无效", "状态的设备或原文片段不在原文"])
+        self.assertEqual(worst_state(states), "failed")
+        self.assertEqual(worst_state([{"severity": "normal"}, {"severity": "degraded"}]), "degraded")
+        self.assertIsNone(worst_state([]))
+        self.assertEqual(validate_states({"states": "bad"}, TEXT, []), [])
+        self.assertIn("冗余全部失去", SYSTEM_PROMPT)  # 失效的定义写进了提示词
+
     def test_garbage_is_tolerated(self):
         self.assertEqual(validate({"tags": ["x", None], "new_terms": "bad"}, TEXT, "一般")[:3], ([], [], None))
 
@@ -100,7 +117,7 @@ class ProviderTests(unittest.TestCase):
         calls = []
         a = OrderAnalyzer(cfg, client=LLMClient(cfg, anthropic_transport(ANSWER, calls)))
         self.assertEqual(len(a.analyze(TEXT, "一般").tags), 2)
-        self.assertTrue(calls[0]["messages"][0]["content"].endswith("{...}}"))
+        self.assertTrue(calls[0]["messages"][0]["content"].endswith("\"states\": [...]}"))
 
     def test_errors_fall_back(self):
         bad = httpx.MockTransport(lambda r: httpx.Response(500, json={}))
@@ -164,6 +181,18 @@ class PredictorTests(unittest.TestCase):
         self.assertGreater(conf(result, "TURBINE"), conf(base, "TURBINE"))
         self.assertEqual(result["analysis"]["new_terms"][0]["term"], "轴瓦")
         self.assertFalse(any("新词" in r for r in result["triage"]["reasons"]))
+
+    def test_failed_state_triggers_review(self):
+        answer = dict(ANSWER, level_review={}, states=[{"object": "油管", "severity": "failed", "span": "冒烟着火迹象"}])
+        llm = PushPredictor(analyzer=OrderAnalyzer(OPENAI, client=LLMClient(OPENAI, openai_transport(answer, []))))
+        result = llm.predict(WorkOrder("e3", "#1机组异常", TEXT, "一般", "#1"), PROFILE)
+        self.assertEqual(result["analysis"]["states"], answer["states"])
+        self.assertIn("原文描述功能已失去（失效）：油管“冒烟着火迹象”", result["triage"]["reasons"])
+        self.assertTrue(result["triage"]["needs_review"])
+        degraded = dict(answer, states=[{"object": "汽机", "severity": "degraded", "span": "轴承振动大"}])
+        llm2 = PushPredictor(analyzer=OrderAnalyzer(OPENAI, client=LLMClient(OPENAI, openai_transport(degraded, []))))
+        r2 = llm2.predict(WorkOrder("e4", "#1机组异常", TEXT, "一般", "#1"), PROFILE)
+        self.assertFalse(any("失效" in r for r in r2["triage"]["reasons"]))
 
 
 class ApiTests(unittest.TestCase):

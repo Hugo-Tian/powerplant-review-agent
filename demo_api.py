@@ -754,6 +754,7 @@ def create_app(db_path: str | Path | None = None, *, llm_config: LLMConfig | Non
                 suspected.append(head(run) | {"review_level": run.get('review_level'), "urgency_level": urg.get('level'),
                                               "urgency_span": urg.get('level_span'), "urgency_reason": urg.get('reason'),
                                               "by_roles": sus.get('by_roles') or [],
+                                              "by_states": sus.get('by_states') or [],
                                               "would_notify": [person(u) for u in sus.get('would_notify') or []]})
             elif sus.get('status') in ('confirmed', 'rejected'):
                 decided.append(head(run) | {"status": sus['status'], "reviewer": sus.get('reviewer'), "comment": sus.get('comment')})
