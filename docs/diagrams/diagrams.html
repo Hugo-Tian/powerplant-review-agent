@@ -78,6 +78,39 @@
   .em3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 4px; }
   .em3 div { border-radius: 8px; padding: 8px 10px; font-size: 13.5px; }
   .card ul { margin: 4px 0 0; padding-left: 18px; font-size: 14.5px; line-height: 1.65; }
+
+  /* 理想形态与路线图 */
+  .goal { background: var(--ink); color: #fff; border-radius: 10px; padding: 12px 18px; font-size: 18px; margin-bottom: 14px; }
+  .goal small { display: block; color: #c9d2d9; font-size: 13.5px; margin-top: 3px; }
+  .cols5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
+  .cap { background: #fff; border: 1.5px solid var(--line); border-radius: 10px; padding: 12px 12px 10px; }
+  .cap h3 { margin: 0 0 2px; font-size: 17px; }
+  .cap .now { color: var(--muted); font-size: 12.5px; margin-bottom: 8px; }
+  .cap ul { list-style: none; margin: 0; padding: 0; font-size: 13.5px; line-height: 1.45; }
+  .cap li { padding: 4px 0 4px 24px; position: relative; border-top: 1px dashed #dde3e6; }
+  .cap li:first-child { border-top: 0; }
+  .cap li::before { position: absolute; left: 0; top: 5px; box-sizing: border-box; width: 16px; height: 16px; border-radius: 50%;
+                    font-size: 10px; display: flex; align-items: center; justify-content: center; font-weight: 700; }
+  .cap li.done::before { content: "\2713"; background: var(--green); color: #fff; }
+  .cap li.part::before { content: ""; background: linear-gradient(90deg, var(--amber) 50%, #fff 50%); border: 1.5px solid var(--amber); }
+  .cap li.plan::before { content: ""; background: #fff; border: 1.5px solid var(--blue); }
+  .loopbar { margin-top: 12px; border: 1.5px dashed var(--green); border-radius: 8px; padding: 8px 14px; font-size: 14.5px; color: var(--green);
+             background: #fff; text-align: center; }
+  .keys { display: flex; gap: 22px; font-size: 13px; color: var(--muted); margin-top: 8px; }
+  .keys i { display: inline-block; box-sizing: border-box; width: 14px; height: 14px; border-radius: 50%; vertical-align: -2px; margin-right: 6px; }
+  .stages { display: grid; grid-template-columns: 1fr 34px 1fr 34px 1fr 34px 1fr; align-items: stretch; }
+  .stage { background: #fff; border: 1.5px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+  .stage.now { border: 2px solid var(--green); background: var(--green-soft); }
+  .stage .st { display: inline-block; font-size: 12px; border-radius: 999px; padding: 1px 9px; margin-bottom: 6px; border: 1px solid var(--line); background: #fff; }
+  .stage.now .st { border-color: var(--green); color: var(--green); }
+  .stage h3 { margin: 0 0 6px; font-size: 18px; }
+  .stage ul { margin: 0; padding-left: 17px; font-size: 13.5px; line-height: 1.55; }
+  .stage .gate { margin-top: 8px; font-size: 12.5px; color: var(--muted); border-top: 1px dashed var(--line); padding-top: 6px; }
+  .stage .gate b { color: var(--ink); }
+  .sarrow { display: flex; align-items: center; justify-content: center; font-size: 24px; color: var(--muted); }
+  .track4 { display: grid; grid-template-columns: 110px 1fr 1fr 1fr 1fr; margin-top: 12px; font-size: 13px; }
+  .track4 > div { padding: 7px 10px; border-top: 1px solid var(--line); background: #fff; }
+  .track4 > div.h { background: var(--ink); color: #fff; font-weight: 600; display: flex; align-items: center; border-top-color: var(--ink); }
 </style>
 </head>
 <body>
@@ -282,6 +315,87 @@
     </div>
   </div>
   <div class="note">所有数字对照模拟审核规则、数据为模拟工单，不代表真实电厂效果；样本少，1–2 处差异不宜过度解读。</div>
+</section>
+
+<section class="fig" id="vision">
+  <div class="goal">目标：每条缺陷在几分钟内送到真正该管的人手里——紧急的不漏，无关的不扰，每次推送都有可核对的依据
+    <small>五块能力中：实心绿点为本作品已实现、在模拟数据上验证；半填充为已有管线或部分实现；空心为规划，尚未实现</small></div>
+  <div class="cols5">
+    <div class="cap"><h3>① 数据接得全</h3><div class="now">现在：只读缺陷工单文本</div><ul>
+      <li class="done">缺陷 / 隐患工单文本，只读接入</li>
+      <li class="plan">设备台账与 KKS 编码，工单自动对到设备</li>
+      <li class="plan">运行参数历史库（只读）：工单写“持续上升”，自动调出测点趋势核实</li>
+      <li class="plan">交接班日志、检修计划、工作票</li>
+      <li class="plan">现场照片、红外图、语音报缺陷</li>
+    </ul></div>
+    <div class="cap"><h3>② 理解得准</h3><div class="now">现在：规则 + 通用大模型 + 部件知识库</div><ul>
+      <li class="done">受约束的工单理解：词表白名单、原文校验、等级只升不降</li>
+      <li class="done">部件知识库（70 部件、180 叫法）；功能失效 / 劣化判断</li>
+      <li class="part">用专工审核记录微调厂内模型（导出与训练管线已就绪）</li>
+      <li class="plan">设备知识图谱：部件 → 系统 → 岗位 → 历史故障 → 规程条款</li>
+      <li class="plan">检索运行规程、事故预案、厂家手册，给出条款依据</li>
+    </ul></div>
+    <div class="cap"><h3>③ 推得对、推得及时</h3><div class="now">现在：决定推给谁、是否紧急</div><ul>
+      <li class="done">按岗位并行的多智能体，代码汇总漏推 / 多推</li>
+      <li class="done">紧急程度智能体 + 值班人员确认；值班长跨工单分析</li>
+      <li class="plan">推送分级：紧急电话 / 短信，一般进待办，参考进日报</li>
+      <li class="plan">按排班和当班状态路由，休假自动转给接替人员</li>
+      <li class="plan">无人响应时按时限自动升级</li>
+    </ul></div>
+    <div class="cap"><h3>④ 越用越好</h3><div class="now">现在：人工批准的学习建议</div><ul>
+      <li class="done">人工确认 / 修改留痕；权重、画像、词典调整须人工批准</li>
+      <li class="plan">处理结果反哺：谁处理、是否转派、多久消缺，自动积累标注</li>
+      <li class="plan">主动学习：只把拿不准的样本交给专工标注</li>
+      <li class="part">定期增量微调；影子运行比对新旧版本，不变差才上线</li>
+    </ul></div>
+    <div class="cap"><h3>⑤ 规模与安全</h3><div class="now">现在：单厂原型、本机部署</div><ul>
+      <li class="done">智能体只读、证据护栏、人工批准；全程留档</li>
+      <li class="done">调查次数与人数无关；token 实测每条 1–2 分钱</li>
+      <li class="part">厂内全本地部署 / 集团私有云（改配置即可切换，未实测）</li>
+      <li class="plan">集团多电厂：同型号设备的家族性缺陷跨厂提醒</li>
+      <li class="plan">权限分级、审计与效果看板（漏推率、响应时长、打扰率）</li>
+    </ul></div>
+  </div>
+  <div class="loopbar">闭环：缺陷录入 → 理解 → 推送 → 专工处理 → 处理结果与人工判断回流 → 微调模型、更新知识与规则 → 下一次推得更准</div>
+  <div class="keys"><span><i style="background:var(--green)"></i>已实现（模拟数据验证）</span><span><i style="background:linear-gradient(90deg,var(--amber) 50%,#fff 50%);border:1.5px solid var(--amber)"></i>已有管线 / 部分实现</span><span><i style="background:#fff;border:1.5px solid var(--blue)"></i>规划，尚未实现</span></div>
+</section>
+
+<section class="fig" id="roadmap">
+  <div class="stages">
+    <div class="stage now"><span class="st">已完成</span><h3>0 原型</h3><ul>
+      <li>规则评分 + 受约束的大模型理解</li>
+      <li>单智能体、按岗位多智能体、紧急程度、值班长</li>
+      <li>值班确认、功能失效 / 劣化</li>
+      <li>95 条难例、五批留出集、48 人规模、成本实测</li>
+      <li>微调导出与训练管线、专工盲评表</li></ul>
+      <div class="gate"><b>数据</b>：全部为模拟工单</div></div>
+    <div class="sarrow">→</div>
+    <div class="stage"><span class="st">待电厂配合</span><h3>1 试点验证</h3><ul>
+      <li>专工盲评：系统与专工、专工与专工的一致程度</li>
+      <li>脱敏历史工单回放，对比当时的实际分发</li>
+      <li>影子运行：只给建议、不推送，每周比对</li>
+      <li>补充真实叫法、岗位职责表、设备台账</li></ul>
+      <div class="gate"><b>进入下一阶段</b>：漏推明显少于现有方式，专工认可建议质量</div></div>
+    <div class="sarrow">→</div>
+    <div class="stage"><span class="st">规划</span><h3>2 能力增强</h3><ul>
+      <li>用试点审核记录微调厂内模型</li>
+      <li>设备知识图谱、规程与预案检索</li>
+      <li>只读接入运行参数，核实工单描述</li>
+      <li>推送分级、按排班路由、超时升级</li></ul>
+      <div class="gate"><b>进入下一阶段</b>：在新留出题上，微调后不比原模型差</div></div>
+    <div class="sarrow">→</div>
+    <div class="stage"><span class="st">远期</span><h3>3 闭环与推广</h3><ul>
+      <li>处理结果自动回流为标注，主动学习</li>
+      <li>定期增量微调，影子比对后上线</li>
+      <li>集团多电厂，家族性缺陷跨厂提醒</li>
+      <li>迁移到电网、化工、轨道交通运维</li></ul>
+      <div class="gate"><b>衡量</b>：漏推率、响应时长、无关推送打扰率</div></div>
+  </div>
+  <div class="track4">
+    <div class="h">数据</div><div>模拟工单 + 手写难例</div><div>脱敏历史工单 + 专工盲评</div><div>试点审核记录（脱敏）</div><div>处理结果自动回流</div>
+    <div class="h">评测</div><div>模拟审核规则；留出集先于改动提交</div><div>以专工判断为准，报告专工间一致程度</div><div>微调前后在新留出题上对比</div><div>线上指标 + 影子比对</div>
+    <div class="h">部署</div><div>本机演示</div><div>管理信息大区只读部署</div><div>厂内模型替换公有云 API</div><div>集团私有云，多厂共用</div>
+  </div>
 </section>
 
 </body>
