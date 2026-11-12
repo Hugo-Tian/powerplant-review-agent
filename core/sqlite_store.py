@@ -142,6 +142,15 @@ CREATE TABLE IF NOT EXISTS shift_runs (
     result_json TEXT NOT NULL,
     created_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS consult_runs (
+    sequence INTEGER PRIMARY KEY AUTOINCREMENT,
+    run_id TEXT NOT NULL UNIQUE,
+    event_id TEXT NOT NULL,
+    status TEXT NOT NULL,
+    result_json TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_consult_runs_event ON consult_runs(event_id, sequence);
 CREATE TABLE IF NOT EXISTS profiles (
     user_id TEXT PRIMARY KEY REFERENCES users(user_id),
     profile_json TEXT NOT NULL,
@@ -604,6 +613,20 @@ class SQLiteOrderStore:
             conn.execute('INSERT INTO shift_runs (run_id,status,result_json,created_at) VALUES (?,?,?,?)',
                          (record['run_id'], record['status'], encode(record), record['created_at']))
         return record
+
+    def save_consult_run(self, event_id, result):
+        """多专业会诊（一条缺陷一次）。"""
+        record = dict(result, run_id=str(uuid4()), event_id=event_id, created_at=datetime.now(timezone.utc).isoformat())
+        with self.connection() as conn:
+            conn.execute('INSERT INTO consult_runs (run_id,event_id,status,result_json,created_at) VALUES (?,?,?,?,?)',
+                         (record['run_id'], event_id, record['status'], encode(record), record['created_at']))
+        return record
+
+    def latest_consult_run(self, event_id):
+        with self.connection() as conn:
+            row = conn.execute('SELECT result_json FROM consult_runs WHERE event_id=? ORDER BY sequence DESC LIMIT 1',
+                               (event_id,)).fetchone()
+        return json.loads(row['result_json']) if row else None
 
     def latest_shift_run(self):
         with self.connection() as conn:

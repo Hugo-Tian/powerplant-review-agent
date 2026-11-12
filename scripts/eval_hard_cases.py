@@ -31,6 +31,10 @@ from simulate_review import judge_devices  # noqa: E402
 THRESHOLD = 0.5
 TOLERANCE = 0.15
 USERS = ["synthetic-turbine", "synthetic-electric", "synthetic-boiler"]
+# 第四个岗位（热控专工），--with-instrument 时加入；演示库里没有时临时登记
+INSTRUMENT_USER = {"user_id": "synthetic-instrument", "name": "", "role": "热控专工", "responsible_units": ["#1"],
+                   "device_interests": {"INSTRUMENT": 1.0, "DCS": 1.0}, "fault_interests": {"FAULT_CONTROL": 0.8},
+                   "mfr_interests": {}, "keyword_interests": {}}
 
 
 def load_env_file(path: Path) -> None:
@@ -63,7 +67,10 @@ def main():
     ap.add_argument("--flagged-only", action="store_true", help="run the agent only where triage flags review")
     ap.add_argument("--env-file", help="e.g. llm.env.bat; only `set K=V` lines are read")
     ap.add_argument("--out", help="write per-pair results as JSON")
+    ap.add_argument("--with-instrument", action="store_true", help="add the I&C engineer (热控专工) as a fourth user")
     args = ap.parse_args()
+    if args.with_instrument:
+        USERS.append(INSTRUMENT_USER["user_id"])
     if args.env_file:
         load_env_file(Path(args.env_file))
 
@@ -82,6 +89,8 @@ def main():
         print(f"LLM enabled={status['enabled']} model={status.get('model')} engine={status['agent_engine']}", flush=True)
         if engine and not status["enabled"]:
             sys.exit("--agent needs an LLM; pass --env-file llm.env.bat")
+        if args.with_instrument:
+            c.post("/users", json=INSTRUMENT_USER).raise_for_status()
         users = {u: c.get(f"/users/{u}").json() for u in USERS}
         for case in cases:
             order = {k: case[k] for k in ("event_id", "title", "content", "level", "unit_no", "device_type_name")

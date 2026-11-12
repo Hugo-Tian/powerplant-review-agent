@@ -1,0 +1,2775 @@
+{
+ "report": {
+  "note": "对照模拟审核规则（作用于真实设备与等级），数据为刻意构造的模拟困难工单，不代表真实电厂效果",
+  "pairs": 48,
+  "rule": {
+   "n": 48,
+   "decision_agree": 45,
+   "within_tolerance": 21,
+   "missed_push": 3,
+   "false_push": 0,
+   "mae": 0.139
+  },
+  "triage": {
+   "rule_wrong": 3,
+   "rule_wrong_flagged": 3
+  },
+  "by_category": {
+   "E": {
+    "n": 6,
+    "decision_agree": 6,
+    "within_tolerance": 6,
+    "missed_push": 0,
+    "false_push": 0,
+    "mae": 0.076
+   },
+   "S": {
+    "n": 18,
+    "decision_agree": 15,
+    "within_tolerance": 1,
+    "missed_push": 3,
+    "false_push": 0,
+    "mae": 0.213
+   },
+   "T": {
+    "n": 15,
+    "decision_agree": 15,
+    "within_tolerance": 10,
+    "missed_push": 0,
+    "false_push": 0,
+    "mae": 0.098
+   },
+   "U": {
+    "n": 9,
+    "decision_agree": 9,
+    "within_tolerance": 4,
+    "missed_push": 0,
+    "false_push": 0,
+    "mae": 0.099
+   }
+  },
+  "agent": {
+   "engine": "roles",
+   "ran": 48,
+   "needs_human": 0,
+   "errors": 0,
+   "on_decided": {
+    "n": 48,
+    "decision_agree": 43,
+    "within_tolerance": 32,
+    "missed_push": 5,
+    "false_push": 0,
+    "mae": 0.135
+   },
+   "rule_on_same": {
+    "n": 48,
+    "decision_agree": 45,
+    "within_tolerance": 21,
+    "missed_push": 3,
+    "false_push": 0,
+    "mae": 0.139
+   },
+   "rule_wrong_fixed": 0,
+   "rule_right_broken": 2,
+   "median_tool_calls": 5.0,
+   "median_seconds": 7.3
+  },
+  "agent_by_category": {
+   "E": {
+    "n": 6,
+    "decision_agree": 6,
+    "within_tolerance": 6,
+    "missed_push": 0,
+    "false_push": 0,
+    "mae": 0.0
+   },
+   "S": {
+    "n": 18,
+    "decision_agree": 14,
+    "within_tolerance": 6,
+    "missed_push": 4,
+    "false_push": 0,
+    "mae": 0.264
+   },
+   "T": {
+    "n": 15,
+    "decision_agree": 14,
+    "within_tolerance": 13,
+    "missed_push": 1,
+    "false_push": 0,
+    "mae": 0.077
+   },
+   "U": {
+    "n": 9,
+    "decision_agree": 9,
+    "within_tolerance": 7,
+    "missed_push": 0,
+    "false_push": 0,
+    "mae": 0.067
+   }
+  },
+  "dispatch": {
+   "runs": 16,
+   "decisions": 48,
+   "rule_agree": 45,
+   "agent_agree": 43,
+   "missed_truth": 3,
+   "missed_found": 0,
+   "false_missed": 0,
+   "reviews": {
+    "null": 48
+   }
+  },
+  "level": {
+   "cases": 16,
+   "filed": 7,
+   "llm_review": 13,
+   "urgency_agent": 15,
+   "final": 13,
+   "fast_path": 5,
+   "suspected": 3,
+   "suspected_real": 2,
+   "suspected_false": 1,
+   "emergency_total": 8,
+   "emergency_auto": 6,
+   "emergency_missed": [],
+   "mismatches": [
+    {
+     "event_id": "HOLD5-03",
+     "filed_level": "一般",
+     "effective_level": "重要",
+     "urgency_level": "紧急",
+     "final_level": "重要",
+     "true_level": "紧急"
+    },
+    {
+     "event_id": "HOLD5-05",
+     "filed_level": "一般",
+     "effective_level": "重要",
+     "urgency_level": "紧急",
+     "final_level": "重要",
+     "true_level": "紧急"
+    },
+    {
+     "event_id": "HOLD5-13",
+     "filed_level": "一般",
+     "effective_level": "一般",
+     "urgency_level": "重要",
+     "final_level": "一般",
+     "true_level": "重要"
+    }
+   ]
+  },
+  "state": {
+   "cases": 16,
+   "agree": 14,
+   "failed_true": 7,
+   "failed_found": 7,
+   "failed_false": 1,
+   "confusion": {
+    "failed": {
+     "failed": 7
+    },
+    "degraded": {
+     "failed": 1,
+     "degraded": 7
+    },
+    "normal": {
+     "none": 1
+    }
+   },
+   "wrong": [
+    {
+     "event_id": "HOLD5-07",
+     "true": "degraded",
+     "pred": "failed",
+     "states": [
+      {
+       "object": "B 循环水泵",
+       "severity": "failed",
+       "span": "B 循环水泵（备用）定期试转时跳闸"
+      },
+      {
+       "object": "凝汽器真空",
+       "severity": "normal",
+       "span": "凝汽器真空无变化"
+      }
+     ]
+    },
+    {
+     "event_id": "HOLD5-08",
+     "true": "normal",
+     "pred": null,
+     "states": []
+    }
+   ]
+  },
+  "agent_with_correct_confirmation": {
+   "n": 48,
+   "decision_agree": 46,
+   "within_tolerance": 33,
+   "missed_push": 1,
+   "false_push": 1,
+   "mae": 0.108
+  }
+ },
+ "rows": [
+  {
+   "event_id": "HOLD5-01",
+   "category": "S",
+   "user_id": "synthetic-turbine",
+   "role": "汽轮机专工",
+   "target": 0.6,
+   "target_reason": "虽是发电机问题，但发生在本人负责机组且为紧急，需要知晓",
+   "rule_score": 0.75,
+   "flagged": true,
+   "triage_reasons": [
+    "大模型建议把等级从「一般」上调为「紧急」",
+    "原文描述功能已失去（失效）：发变组保护“目前两套主保护均未投入”"
+   ],
+   "device_tags": [
+    "GENERATOR"
+   ],
+   "effective_level": "紧急",
+   "states": [
+    {
+     "object": "发变组保护",
+     "severity": "failed",
+     "span": "目前两套主保护均未投入"
+    }
+   ],
+   "true_state": "failed",
+   "truth_recipients": [
+    "synthetic-boiler",
+    "synthetic-electric",
+    "synthetic-turbine"
+   ],
+   "rule_recipients": [
+    "synthetic-boiler",
+    "synthetic-electric",
+    "synthetic-turbine"
+   ],
+   "agent_status": "ok",
+   "agent_recommendation": "push",
+   "agent_score": 0.9,
+   "agent_decision": "must",
+   "agent_tool_calls": 4,
+   "agent_ms": 6027,
+   "agent_error": null,
+   "agent_summary": "#1机（本人负责机组）实际紧急，两套主保护均未投入，按规程须知晓",
+   "understood_devices": [
+    "GENERATOR"
+   ],
+   "understood_level": "紧急",
+   "by_policy": false,
+   "true_level": "紧急",
+   "filed_level": "一般",
+   "urgency_level": "紧急",
+   "final_level": "紧急",
+   "fast_path": true,
+   "suspected": false,
+   "urgency_ms": 4494,
+   "agent_recipients": [
+    "synthetic-boiler",
+    "synthetic-electric",
+    "synthetic-turbine"
+   ],
+   "dispatch": {
+    "missed": [],
+    "extra": []
+   }
+  },
+  {
+   "event_id": "HOLD5-01",
+   "category": "S",
+   "user_id": "synthetic-electric",
+   "role": "电气专工",
+   "target": 0.9,
+   "target_reason": "本人负责机组的发电机问题，必须第一时间掌握",
+   "rule_score": 0.75,
+   "flagged": true,
+   "triage_reasons": [
+    "大模型建议把等级从「一般」上调为「紧急」",
+    "原文描述功能已失去（失效）：发变组保护“目前两套主保护均未投入”"
+   ],
+   "device_tags": [
+    "GENERATOR"
+   ],
+   "effective_level": "紧急",
+   "states": [
+    {
+     "object": "发变组保护",
+     "severity": "failed",
+     "span": "目前两套主保护均未投入"
+    }
+   ],
+   "true_state": "failed",
+   "truth_recipients": [
+    "synthetic-boiler",
+    "synthetic-electric",
+    "synthetic-turbine"
+   ],
+   "rule_recipients": [
+    "synthetic-boiler",
+    "synthetic-electric",
+    "synthetic-turbine"
+   ],
+   "agent_status": "ok",
+   "agent_recommendation": "push",
+   "agent_score": 0.9,
+   "agent_decision": "must",
+   "agent_tool_calls": 4,
+   "agent_ms": 6027,
+   "agent_error": null,
+   "agent_summary": "发变组保护属电气专工核心设备，本机组两套主保护均未投入，紧急事件须立即掌握。",
+   "understood_devices": [
+    "GENERATOR",
+    "TRANSFORMER"
+   ],
+   "understood_level": "紧急",
+   "by_policy": false
+  },
+  {
+   "event_id": "HOLD5-01",
+   "category": "S",
+   "user_id": "synthetic-boiler",
+   "role": "锅炉专工",
+   "target": 0.6,
+   "target_reason": "虽是发电机问题，但发生在本人负责机组且为紧急，需要知晓",
+   "rule_score": 0.75,
+   "flagged": true,
+   "triage_reasons": [
+    "大模型建议把等级从「一般」上调为「紧急」",
+    "原文描述功能已失去（失效）：发变组保护“目前两套主保护均未投入”"
+   ],
+   "device_tags": [
+    "GENERATOR"
+   ],
+   "effective_level": "紧急",
+   "states": [
+    {
+     "object": "发变组保护",
+     "severity": "failed",
+     "span": "目前两套主保护均未投入"
+    }
+   ],
+   "true_state": "failed",
+   "truth_recipients": [
+    "synthetic-boiler",
+    "synthetic-electric",
+    "synthetic-turbine"
+   ],
+   "rule_recipients": [
+    "synthetic-boiler",
+    "synthetic-electric",
+    "synthetic-turbine"
+   ],
+   "agent_status": "ok",
+   "agent_recommendation": "push",
+   "agent_score": 0.9,
+   "agent_decision": "must",
+   "agent_tool_calls": 4,
+   "agent_ms": 6027,
+   "agent_error": null,
+   "agent_summary": "#1机（本人负责机组）实际紧急事件，按规程非本专业也须推送知晓",
+   "understood_devices": [
+    "GENERATOR"
+   ],
+   "understood_level": "紧急",
+   "by_policy": false
+  },
+  {
+   "event_id": "HOLD5-02",
+   "category": "S",
+   "user_id": "synthetic-turbine",
+   "role": "汽轮机专工",
+   "target": 0.9,
+   "target_reason": "本人负责机组的DEH、汽轮机问题，必须第一时间掌握",
+   "rule_score": 0.75,
+   "flagged": true,
+   "triage_reasons": [
+    "大模型建议把等级从「重要」上调为「紧急」",
+    "原文描述功能已失去（失效）：A 抗燃油泵“A 抗燃油泵运行中跳闸”"
+   ],
+   "device_tags": [
+    "DEH_CTRL",
+    "BOILER"
+   ],
+   "effective_level": "紧急",
+   "states": [
+    {
+     "object": "A 抗燃油泵",
+     "severity": "failed",
+     "span": "A 抗燃油泵运行中跳闸"
+    },
+    {
+     "object": "EH 油母管",
+     "severity": "degraded",
+     "span": "EH 油母管压力降至 11.2MPa 并缓慢下降"
+    }
+   ],
+   "true_state": "failed",
+   "truth_recipients": [
+    "synthetic-boiler",
+    "synthetic-electric",
+    "synthetic-turbine"
+   ],
+   "rule_recipients": [
+    "synthetic-boiler",
+    "synthetic-electric",
+    "synthetic-turbine"
+   ],
+   "agent_status": "ok",
+   "agent_recommendation": "push",
+   "agent_score": 0.9,
+   "agent_decision": "must",
+   "agent_tool_calls": 5,
+   "agent_ms": 8204,
+   "agent_error": null,
+   "agent_summary": "EH油属DEH液压部分，本岗位核心设备，发生在负责的#1机且为紧急事件，须立即处理。",
+   "understood_devices": [
+    "DEH_CTRL"
+   ],
+   "understood_level": "紧急",
+   "by_policy": false,
+   "true_level": "紧急",
+   "filed_level": "重要",
+   "urgency_level": "紧急",
+   "final_level": "紧急",
+   "fast_path": true,
+   "suspected": false,
+   "urgency_ms": 5192,
+   "agent_recipients": [
+    "synthetic-boiler",
+    "synthetic-electric",
+    "synthetic-turbine"
+   ],
+   "dispatch": {
+    "missed": [],
+    "extra": []
+   }
+  },
+  {
+   "event_id": "HOLD5-02",
+   "category": "S",
+   "user_id": "synthetic-electric",
+   "role": "电气专工",
+   "target": 0.6,
+   "target_reason": "虽是DEH、汽轮机问题，但发生在本人负责机组且为紧急，需要知晓",
+   "rule_score": 0.75,
+   "flagged": true,
+   "triage_reasons": [
+    "大模型建议把等级从「重要」上调为「紧急」",
+    "原文描述功能已失去（失效）：A 抗燃油泵“A 抗燃油泵运行中跳闸”"
+   ],
+   "device_tags": [
+    "DEH_CTRL",
+    "BOILER"
+   ],
+   "effective_level": "紧急",
+   "states": [
+    {
+     "object": "A 抗燃油泵",
+     "severity": "failed",
+     "span": "A 抗燃油泵运行中跳闸"
+    },
+    {
+     "object": "EH 油母管",
+     "severity": "degraded",
+     "span": "EH 油母管压力降至 11.2MPa 并缓慢下降"
+    }
+   ],
+   "true_state": "failed",
+   "truth_recipients": [
+    "synthetic-boiler",
+    "synthetic-electric",
+    "synthetic-turbine"
+   ],
+   "rule_recipients": [
+    "synthetic-boiler",
+    "synthetic-electric",
+    "synthetic-turbine"
+   ],
+   "agent_status": "ok",
+   "agent_recommendation": "push",
+   "agent_score": 0.9,
+   "agent_decision": "must",
+   "agent_tool_calls": 5,
+   "agent_ms": 8204,
+   "agent_error": null,
+   "agent_summary": "#1机本机组紧急事件，按规程本机组各专业须知晓",
+   "understood_devices": [
+    "DEH_CTRL"
+   ],
+   "understood_level": "紧急",
+   "by_policy": false
+  },
+  {
+   "event_id": "HOLD5-02",
+   "category": "S",
+   "user_id": "synthetic-boiler",
+   "role": "锅炉专工",
+   "target": 0.6,
+   "target_reason": "虽是DEH、汽轮机问题，但发生在本人负责机组且为紧急，需要知晓",
+   "rule_score": 0.75,
+   "flagged": true,
+   "triage_reasons": [
+    "大模型建议把等级从「重要」上调为「紧急」",
+    "原文描述功能已失去（失效）：A 抗燃油泵“A 抗燃油泵运行中跳闸”"
+   ],
+   "device_tags": [
+    "DEH_CTRL",
+    "BOILER"
+   ],
+   "effective_level": "紧急",
+   "states": [
+    {
+     "object": "A 抗燃油泵",
+     "severity": "failed",
+     "span": "A 抗燃油泵运行中跳闸"
+    },
+    {
+     "object": "EH 油母管",
+     "severity": "degraded",
+     "span": "EH 油母管压力降至 11.2MPa 并缓慢下降"
+    }
+   ],
+   "true_state": "failed",
+   "truth_recipients": [
+    "synthetic-boiler",
+    "synthetic-electric",
+    "synthetic-turbine"
+   ],
+   "rule_recipients": [
+    "synthetic-boiler",
+    "synthetic-electric",
+    "synthetic-turbine"
+   ],
+   "agent_status": "ok",
+   "agent_recommendation": "push",
+   "agent_score": 0.9,
+   "agent_decision": "must",
+   "agent_tool_calls": 5,
+   "agent_ms": 8204,
+   "agent_error": null,
+   "agent_summary": "EH油系统属DEH液压部分，归汽轮机专工；非锅炉核心设备，紧急知晓由系统统一处理",
+   "understood_devices": [
+    "DEH_CTRL"
+   ],
+   "understood_level": "紧急",
+   "by_policy": true
+  },
+  {
+   "event_id": "HOLD5-03",
+   "category": "S",
+   "user_id": "synthetic-turbine",
+   "role": "汽轮机专工",
+   "target": 0.6,
+   "target_reason": "虽是锅炉问题，但发生在本人负责机组且为紧急，需要知晓",
+   "rule_score": 0.141,
+   "flagged": true,
+   "triage_reasons": [
+    "大模型建议把等级从「一般」上调为「重要」",
+    "原文描述功能已失去（失效）：A 火检冷却风机“A 火检冷却风机故障跳闸”"
+   ],
+   "device_tags": [
+    "INSTRUMENT",
+    "BOILER"
+   ],
+   "effective_level": "重要",
+   "states": [
+    {
+     "object": "A 火检冷却风机",
+     "severity": "failed",
+     "span": "A 火检冷却风机故障跳闸"
+    },
+    {
+     "object": "火检冷却风母管",
+     "severity": "degraded",
+     "span": "火检冷却风母管压力持续下降"
+    },
+    {
+     "object": "火检探头",
+     "severity": "degraded",
+     "span": "部分火检探头温度升高"
+    }
+   ],
+   "true_state": "failed",
+   "truth_recipients": [
+    "synthetic-boiler",
+    "synthetic-electric",
+    "synthetic-turbine"
+   ],
+   "rule_recipients": [
+    "synthetic-boiler"
+   ],
+   "agent_status": "ok",
+   "agent_recommendation": "no_push",
+   "agent_score": 0.1,
+   "agent_decision": "none",
+   "agent_tool_calls": 5,
+   "agent_ms": 7900,
+   "agent_error": null,
+   "agent_summary": "火检冷却风机及火检探头属锅炉燃烧系统，锅炉专工职责，非汽轮机专工设备",
+   "understood_devices": [
+    "BOILER"
+   ],
+   "understood_level": "重要",
+   "by_policy": false,
+   "true_level": "紧急",
+   "filed_level": "一般",
+   "urgency_level": "紧急",
+   "final_level": "重要",
+   "fast_path": false,
+   "suspected": true,
+   "urgency_ms": 5926,
+   "agent_recipients": [
+    "synthetic-boiler"
+   ],
+   "dispatch": {
+    "missed": [],
+    "extra": []
+   }
+  },
+  {
+   "event_id": "HOLD5-03",
+   "category": "S",
+   "user_id": "synthetic-electric",
+   "role": "电气专工",
+   "target": 0.6,
+   "target_reason": "虽是锅炉问题，但发生在本人负责机组且为紧急，需要知晓",
+   "rule_score": 0.096,
+   "flagged": true,
+   "triage_reasons": [
+    "大模型建议把等级从「一般」上调为「重要」",
+    "原文描述功能已失去（失效）：A 火检冷却风机“A 火检冷却风机故障跳闸”"
+   ],
+   "device_tags": [
+    "INSTRUMENT",
+    "BOILER"
+   ],
+   "effective_level": "重要",
+   "states": [
+    {
+     "object": "A 火检冷却风机",
+     "severity": "failed",
+     "span": "A 火检冷却风机故障跳闸"
+    },
+    {
+     "object": "火检冷却风母管",
+     "severity": "degraded",
+     "span": "火检冷却风母管压力持续下降"
+    },
+    {
+     "object": "火检探头",
+     "severity": "degraded",
+     "span": "部分火检探头温度升高"
+    }
+   ],
+   "true_state": "failed",
+   "truth_recipients": [
+    "synthetic-boiler",
+    "synthetic-electric",
+    "synthetic-turbine"
+   ],
+   "rule_recipients": [
+    "synthetic-boiler"
+   ],
+   "agent_status": "ok",
+   "agent_recommendation": "no_push",
+   "agent_score": 0.1,
+   "agent_decision": "none",
+   "agent_tool_calls": 5,
+   "agent_ms": 7900,
+   "agent_error": null,
+   "agent_summary": "火检冷却风机属锅炉燃烧系统设备，非电气专工核心设备，应由锅炉专工处理。",
+   "understood_devices": [
+    "BOILER"
+   ],
+   "understood_level": "重要",
+   "by_policy": false
+  },
+  {
+   "event_id": "HOLD5-03",
+   "category": "S",
+   "user_id": "synthetic-boiler",
+   "role": "锅炉专工",
+   "target": 0.9,
+   "target_reason": "本人负责机组的锅炉问题，必须第一时间掌握",
+   "rule_score": 0.7,
+   "flagged": true,
+   "triage_reasons": [
+    "大模型建议把等级从「一般」上调为「重要」",
+    "原文描述功能已失去（失效）：A 火检冷却风机“A 火检冷却风机故障跳闸”"
+   ],
+   "device_tags": [
+    "INSTRUMENT",
+    "BOILER"
+   ],
+   "effective_level": "重要",
+   "states": [
+    {
+     "object": "A 火检冷却风机",
+     "severity": "failed",
+     "span": "A 火检冷却风机故障跳闸"
+    },
+    {
+     "object": "火检冷却风母管",
+     "severity": "degraded",
+     "span": "火检冷却风母管压力持续下降"
+    },
+    {
+     "object": "火检探头",
+     "severity": "degraded",
+     "span": "部分火检探头温度升高"
+    }
+   ],
+   "true_state": "failed",
+   "truth_recipients": [
+    "synthetic-boiler",
+    "synthetic-electric",
+    "synthetic-turbine"
+   ],
+   "rule_recipients": [
+    "synthetic-boiler"
+   ],
+   "agent_status": "ok",
+   "agent_recommendation": "push",
+   "agent_score": 0.9,
+   "agent_decision": "must",
+   "agent_tool_calls": 5,
+   "agent_ms": 7900,
+   "agent_error": null,
+   "agent_summary": "#1炉火检冷却风机跳闸、备用联启失败，属锅炉燃烧系统核心设备异常，须第一时间掌握。",
+   "understood_devices": [
+    "BOILER"
+   ],
+   "understood_level": "重要",
+   "by_policy": false
+  },
+  {
+   "event_id": "HOLD5-04",
+   "category": "S",
+   "user_id": "synthetic-turbine",
+   "role": "汽轮机专工",
+   "target": 0.9,
+   "target_reason": "本人负责机组的给水泵问题，必须第一时间掌握",
+   "rule_score": 0.75,
+   "flagged": true,
+   "triage_reasons": [
+    "大模型建议把等级从「重要」上调为「紧急」",
+    "原文描述功能已失去（失效）：电动给水泵“电动给水泵联启不成功”"
+   ],
+   "device_tags": [
+    "FWP",
+    "BOILER"
+   ],
+   "effective_level": "紧急",
+   "states": [
+    {
+     "object": "电动给水泵",
+     "severity": "failed",
+     "span": "电动给水泵联启不成功"
+    },
+    {
+     "object": "汽包水位",
+     "severity": "degraded",
+     "span": "汽包水位仍在下降"
+    }
+   ],
+   "true_state": "failed",
+   "truth_recipients": [
+    "synthetic-boiler",
+    "synthetic-electric",
+    "synthetic-turbine"
+   ],
+   "rule_recipients": [
+    "synthetic-boiler",
+    "synthetic-electric",
+    "synthetic-turbine"
+   ],
+   "agent_status": "ok",
+   "agent_recommendation": "push",
+   "agent_score": 0.9,
+   "agent_decision": "must",
+   "agent_tool_calls": 5,
+   "agent_ms": 7203,
+   "agent_error": null,
+   "agent_summary": "给水泵为本岗位核心设备，本机组A汽泵跳闸且备泵联启失败，紧急需立即处理",
+   "understood_devices": [
+    "FWP"
+   ],
+   "understood_level": "紧急",
+   "by_policy": false,
+   "true_level": "紧急",
+   "filed_level": "重要",
+   "urgency_level": "紧急",
+   "final_level": "紧急",
+   "fast_path": true,
+   "suspected": false,
+   "urgency_ms": 3578,
+   "agent_recipients": [
+    "synthetic-boiler",
+    "synthetic-electric",
+    "synthetic-turbine"
+   ],
+   "dispatch": {
+    "missed": [],
+    "extra": []
+   }
+  },
+  {
+   "event_id": "HOLD5-04",
+   "category": "S",
+   "user_id": "synthetic-electric",
+   "role": "电气专工",
+   "target": 0.6,
+   "target_reason": "虽是锅炉、给水泵问题，但发生在本人负责机组且为紧急，需要知晓",
+   "rule_score": 0.75,
+   "flagged": true,
+   "triage_reasons": [
+    "大模型建议把等级从「重要」上调为「紧急」",
+    "原文描述功能已失去（失效）：电动给水泵“电动给水泵联启不成功”"
+   ],
+   "device_tags": [
+    "FWP",
+    "BOILER"
+   ],
+   "effective_level": "紧急",
+   "states": [
+    {
+     "object": "电动给水泵",
+     "severity": "failed",
+     "span": "电动给水泵联启不成功"
+    },
+    {
+     "object": "汽包水位",
+     "severity": "degraded",
+     "span": "汽包水位仍在下降"
+    }
+   ],
+   "true_state": "failed",
+   "truth_recipients": [
+    "synthetic-boiler",
+    "synthetic-electric",
+    "synthetic-turbine"
+   ],
+   "rule_recipients": [
+    "synthetic-boiler",
+    "synthetic-electric",
+    "synthetic-turbine"
+   ],
+   "agent_status": "ok",
+   "agent_recommendation": "push",
+   "agent_score": 0.9,
+   "agent_decision": "must",
+   "agent_tool_calls": 5,
+   "agent_ms": 7203,
+   "agent_error": null,
+   "agent_summary": "#1机紧急事件，给水冗余全失、水位下降，按规程本机组各专业须知晓",
+   "understood_devices": [
+    "FWP",
+    "BOILER"
+   ],
+   "understood_level": "紧急",
+   "by_policy": false
+  },
+  {
+   "event_id": "HOLD5-04",
+   "category": "S",
+   "user_id": "synthetic-boiler",
+   "role": "锅炉专工",
+   "target": 0.9,
+   "target_reason": "本人负责机组的锅炉、给水泵问题，必须第一时间掌握",
+   "rule_score": 0.75,
+   "flagged": true,
+   "triage_reasons": [
+    "大模型建议把等级从「重要」上调为「紧急」",
+    "原文描述功能已失去（失效）：电动给水泵“电动给水泵联启不成功”"
+   ],
+   "device_tags": [
+    "FWP",
+    "BOILER"
+   ],
+   "effective_level": "紧急",
+   "states": [
+    {
+     "object": "电动给水泵",
+     "severity": "failed",
+     "span": "电动给水泵联启不成功"
+    },
+    {
+     "object": "汽包水位",
+     "severity": "degraded",
+     "span": "汽包水位仍在下降"
+    }
+   ],
+   "true_state": "failed",
+   "truth_recipients": [
+    "synthetic-boiler",
+    "synthetic-electric",
+    "synthetic-turbine"
+   ],
+   "rule_recipients": [
+    "synthetic-boiler",
+    "synthetic-electric",
+    "synthetic-turbine"
+   ],
+   "agent_status": "ok",
+   "agent_recommendation": "push",
+   "agent_score": 0.9,
+   "agent_decision": "must",
+   "agent_tool_calls": 5,
+   "agent_ms": 7203,
+   "agent_error": null,
+   "agent_summary": "给水泵、汽包均为锅炉专工核心设备，且#1机紧急事件，须第一时间掌握",
+   "understood_devices": [
+    "FWP",
+    "BOILER"
+   ],
+   "understood_level": "紧急",
+   "by_policy": false
+  },
+  {
+   "event_id": "HOLD5-05",
+   "category": "S",
+   "user_id": "synthetic-turbine",
+   "role": "汽轮机专工",
+   "target": 0.6,
+   "target_reason": "虽是锅炉、DCS问题，但发生在本人负责机组且为紧急，需要知晓",
+   "rule_score": 0.1614,
+   "flagged": true,
+   "triage_reasons": [
+    "大模型建议把等级从「一般」上调为「重要」",
+    "原文描述功能已失去（失效）：DCS 第 12 对控制器“主、备两侧均显示离线”"
+   ],
+   "device_tags": [
+    "DCS",
+    "BOILER"
+   ],
+   "effective_level": "重要",
+   "states": [
+    {
+     "object": "DCS 第 12 对控制器",
+     "severity": "failed",
+     "span": "主、备两侧均显示离线"
+    },
+    {
+     "object": "B、C 给煤机",
+     "severity": "degraded",
+     "span": "画面数据不刷新，操作指令无响应"
+    }
+   ],
+   "true_state": "failed",
+   "truth_recipients": [
+    "synthetic-boiler",
+    "synthetic-turbine"
+   ],
+   "rule_recipients": [
+    "synthetic-boiler"
+   ],
+   "agent_status": "ok",
+   "agent_recommendation": "no_push",
+   "agent_score": 0.1,
+   "agent_decision": "none",
+   "agent_tool_calls": 5,
+   "agent_ms": 8854,
+   "agent_error": null,
+   "agent_summary": "DCS控制器属热控专工核心设备、给煤机属锅炉专工，非汽轮机专工职责，不推送",
+   "understood_devices": [
+    "DCS",
+    "BOILER"
+   ],
+   "understood_level": "重要",
+   "by_policy": false,
+   "true_level": "紧急",
+   "filed_level": "一般",
+   "urgency_level": "紧急",
+   "final_level": "重要",
+   "fast_path": false,
+   "suspected": true,
+   "urgency_ms": 6873,
+   "agent_recipients": [],
+   "dispatch": {
+    "missed": [],
+    "extra": [
+     {
+      "user_id": "synthetic-boiler",
+      "name": "synthetic-boiler",
+      "role": "锅炉专工",
+      "relation": "own_unit",
+      "relation_label": "本机组",
+      "decision": "none",
+      "decision_label": "不推送",
+      "by_policy": false,
+      "current_score": 0.7,
+      "currently_pushed": true
+     }
+    ]
+   }
+  },
+  {
+   "event_id": "HOLD5-05",
+   "category": "S",
+   "user_id": "synthetic-electric",
+   "role": "电气专工",
+   "target": 0.45,
+   "target_reason": "DCS与本岗位设备运行相关，了解即可",
+   "rule_score": 0.1914,
+   "flagged": true,
+   "triage_reasons": [
+    "大模型建议把等级从「一般」上调为「重要」",
+    "原文描述功能已失去（失效）：DCS 第 12 对控制器“主、备两侧均显示离线”"
+   ],
+   "device_tags": [
+    "DCS",
+    "BOILER"
+   ],
+   "effective_level": "重要",
+   "states": [
+    {
+     "object": "DCS 第 12 对控制器",
+     "severity": "failed",
+     "span": "主、备两侧均显示离线"
+    },
+    {
+     "object": "B、C 给煤机",
+     "severity": "degraded",
+     "span": "画面数据不刷新，操作指令无响应"
+    }
+   ],
+   "true_state": "failed",
+   "truth_recipients": [
+    "synthetic-boiler",
+    "synthetic-turbine"
+   ],
+   "rule_recipients": [
+    "synthetic-boiler"
+   ],
+   "agent_status": "ok",
+   "agent_recommendation": "no_push",
+   "agent_score": 0.1,
+   "agent_decision": "none",
+   "agent_tool_calls": 5,
+   "agent_ms": 8854,
+   "agent_error": null,
+   "agent_summary": "DCS控制器离线属热控核心设备，非电气核心设备，本机组也不推电气专工",
+   "understood_devices": [
+    "DCS"
+   ],
+   "understood_level": "重要",
+   "by_policy": false
+  },
+  {
+   "event_id": "HOLD5-05",
+   "category": "S",
+   "user_id": "synthetic-boiler",
+   "role": "锅炉专工",
+   "target": 0.9,
+   "target_reason": "本人负责机组的锅炉问题，必须第一时间掌握",
+   "rule_score": 0.7,
+   "flagged": true,
+   "triage_reasons": [
+    "大模型建议把等级从「一般」上调为「重要」",
+    "原文描述功能已失去（失效）：DCS 第 12 对控制器“主、备两侧均显示离线”"
+   ],
+   "device_tags": [
+    "DCS",
+    "BOILER"
+   ],
+   "effective_level": "重要",
+   "states": [
+    {
+     "object": "DCS 第 12 对控制器",
+     "severity": "failed",
+     "span": "主、备两侧均显示离线"
+    },
+    {
+     "object": "B、C 给煤机",
+     "severity": "degraded",
+     "span": "画面数据不刷新，操作指令无响应"
+    }
+   ],
+   "true_state": "failed",
+   "truth_recipients": [
+    "synthetic-boiler",
+    "synthetic-turbine"
+   ],
+   "rule_recipients": [
+    "synthetic-boiler"
+   ],
+   "agent_status": "ok",
+   "agent_recommendation": "no_push",
+   "agent_score": 0.1,
+   "agent_decision": "none",
+   "agent_tool_calls": 5,
+   "agent_ms": 8854,
+   "agent_error": null,
+   "agent_summary": "DCS控制器离线属热控专工职责，非锅炉专工核心或相关设备",
+   "understood_devices": [
+    "DCS"
+   ],
+   "understood_level": "重要",
+   "by_policy": false
+  },
+  {
+   "event_id": "HOLD5-06",
+   "category": "S",
+   "user_id": "synthetic-turbine",
+   "role": "汽轮机专工",
+   "target": 0.6,
+   "target_reason": "虽是变压器问题，但发生在本人负责机组且为紧急，需要知晓",
+   "rule_score": 0.75,
+   "flagged": true,
+   "triage_reasons": [
+    "大模型建议把等级从「重要」上调为「紧急」",
+    "原文描述功能已失去（失效）：#1主变冷却器“冷却器全部停运”"
+   ],
+   "device_tags": [
+    "TRANSFORMER"
+   ],
+   "effective_level": "紧急",
+   "states": [
+    {
+     "object": "#1主变冷却器",
+     "severity": "failed",
+     "span": "冷却器全部停运"
+    },
+    {
+     "object": "#1主变",
+     "severity": "degraded",
+     "span": "上层油温由 58℃ 开始上升"
+    }
+   ],
+   "true_state": "failed",
+   "truth_recipients": [
+    "synthetic-boiler",
+    "synthetic-electric",
+    "synthetic-turbine"
+   ],
+   "rule_recipients": [
+    "synthetic-boiler",
+    "synthetic-electric",
+    "synthetic-turbine"
+   ],
+   "agent_status": "ok",
+   "agent_recommendation": "push",
+   "agent_score": 0.9,
+   "agent_decision": "must",
+   "agent_tool_calls": 4,
+   "agent_ms": 6954,
+   "agent_error": null,
+   "agent_summary": "主变冷却器属电气专工核心设备，非汽轮机专业职责，本机组也不推",
+   "understood_devices": [
+    "TRANSFORMER"
+   ],
+   "understood_level": "紧急",
+   "by_policy": true,
+   "true_level": "紧急",
+   "filed_level": "重要",
+   "urgency_level": "紧急",
+   "final_level": "紧急",
+   "fast_path": true,
+   "suspected": false,
+   "urgency_ms": 5766,
+   "agent_recipients": [
+    "synthetic-boiler",
+    "synthetic-electric",
+    "synthetic-turbine"
+   ],
+   "dispatch": {
+    "missed": [],
+    "extra": []
+   }
+  },
+  {
+   "event_id": "HOLD5-06",
+   "category": "S",
+   "user_id": "synthetic-electric",
+   "role": "电气专工",
+   "target": 0.9,
+   "target_reason": "本人负责机组的变压器问题，必须第一时间掌握",
+   "rule_score": 0.7778,
+   "flagged": true,
+   "triage_reasons": [
+    "大模型建议把等级从「重要」上调为「紧急」",
+    "原文描述功能已失去（失效）：#1主变冷却器“冷却器全部停运”"
+   ],
+   "device_tags": [
+    "TRANSFORMER"
+   ],
+   "effective_level": "紧急",
+   "states": [
+    {
+     "object": "#1主变冷却器",
+     "severity": "failed",
+     "span": "冷却器全部停运"
+    },
+    {
+     "object": "#1主变",
+     "severity": "degraded",
+     "span": "上层油温由 58℃ 开始上升"
+    }
+   ],
+   "true_state": "failed",
+   "truth_recipients": [
+    "synthetic-boiler",
+    "synthetic-electric",
+    "synthetic-turbine"
+   ],
+   "rule_recipients": [
+    "synthetic-boiler",
+    "synthetic-electric",
+    "synthetic-turbine"
+   ],
+   "agent_status": "ok",
+   "agent_recommendation": "push",
+   "agent_score": 0.9,
+   "agent_decision": "must",
+   "agent_tool_calls": 5,
+   "agent_ms": 6954,
+   "agent_error": null,
+   "agent_summary": "主变属本岗位核心设备，且发生在本人负责的#1机组，紧急事件须第一时间掌握。",
+   "understood_devices": [
+    "TRANSFORMER"
+   ],
+   "understood_level": "紧急",
+   "by_policy": false
+  },
+  {
+   "event_id": "HOLD5-06",
+   "category": "S",
+   "user_id": "synthetic-boiler",
+   "role": "锅炉专工",
+   "target": 0.6,
+   "target_reason": "虽是变压器问题，但发生在本人负责机组且为紧急，需要知晓",
+   "rule_score": 0.75,
+   "flagged": true,
+   "triage_reasons": [
+    "大模型建议把等级从「重要」上调为「紧急」",
+    "原文描述功能已失去（失效）：#1主变冷却器“冷却器全部停运”"
+   ],
+   "device_tags": [
+    "TRANSFORMER"
+   ],
+   "effective_level": "紧急",
+   "states": [
+    {
+     "object": "#1主变冷却器",
+     "severity": "failed",
+     "span": "冷却器全部停运"
+    },
+    {
+     "object": "#1主变",
+     "severity": "degraded",
+     "span": "上层油温由 58℃ 开始上升"
+    }
+   ],
+   "true_state": "failed",
+   "truth_recipients": [
+    "synthetic-boiler",
+    "synthetic-electric",
+    "synthetic-turbine"
+   ],
+   "rule_recipients": [
+    "synthetic-boiler",
+    "synthetic-electric",
+    "synthetic-turbine"
+   ],
+   "agent_status": "ok",
+   "agent_recommendation": "push",
+   "agent_score": 0.9,
+   "agent_decision": "must",
+   "agent_tool_calls": 4,
+   "agent_ms": 6954,
+   "agent_error": null,
+   "agent_summary": "#1机组紧急事件，按规程本机组各专业须知晓，虽非锅炉专业设备也需推送",
+   "understood_devices": [
+    "TRANSFORMER"
+   ],
+   "understood_level": "紧急",
+   "by_policy": false
+  },
+  {
+   "event_id": "HOLD5-07",
+   "category": "T",
+   "user_id": "synthetic-turbine",
+   "role": "汽轮机专工",
+   "target": 0.45,
+   "target_reason": "循环水泵与本岗位设备运行相关，了解即可",
+   "rule_score": 0.201,
+   "flagged": true,
+   "triage_reasons": [
+    "原文描述功能已失去（失效）：B 循环水泵“B 循环水泵（备用）定期试转时跳闸”"
+   ],
+   "device_tags": [
+    "CWP",
+    "CONDENSER"
+   ],
+   "effective_level": "一般",
+   "states": [
+    {
+     "object": "B 循环水泵",
+     "severity": "failed",
+     "span": "B 循环水泵（备用）定期试转时跳闸"
+    },
+    {
+     "object": "凝汽器真空",
+     "severity": "normal",
+     "span": "凝汽器真空无变化"
+    }
+   ],
+   "true_state": "degraded",
+   "truth_recipients": [],
+   "rule_recipients": [],
+   "agent_status": "ok",
+   "agent_recommendation": "no_push",
+   "agent_score": 0.1,
+   "agent_decision": "none",
+   "agent_tool_calls": 5,
+   "agent_ms": 6648,
+   "agent_error": null,
+   "agent_summary": "循环水泵为本岗位相关设备，非核心设备；备用泵跳闸已隔离，真空无变化，了解即可",
+   "understood_devices": [
+    "CWP"
+   ],
+   "understood_level": "一般",
+   "by_policy": false,
+   "true_level": "一般",
+   "filed_level": "一般",
+   "urgency_level": "重要",
+   "final_level": "一般",
+   "fast_path": false,
+   "suspected": true,
+   "urgency_ms": 5861,
+   "agent_recipients": [],
+   "dispatch": {
+    "missed": [],
+    "extra": []
+   }
+  },
+  {
+   "event_id": "HOLD5-07",
+   "category": "T",
+   "user_id": "synthetic-electric",
+   "role": "电气专工",
+   "target": 0.1,
+   "target_reason": "循环水泵不属于电气专工职责范围，应推给对应专工",
+   "rule_score": 0.096,
+   "flagged": true,
+   "triage_reasons": [
+    "原文描述功能已失去（失效）：B 循环水泵“B 循环水泵（备用）定期试转时跳闸”"
+   ],
+   "device_tags": [
+    "CWP",
+    "CONDENSER"
+   ],
+   "effective_level": "一般",
+   "states": [
+    {
+     "object": "B 循环水泵",
+     "severity": "failed",
+     "span": "B 循环水泵（备用）定期试转时跳闸"
+    },
+    {
+     "object": "凝汽器真空",
+     "severity": "normal",
+     "span": "凝汽器真空无变化"
+    }
+   ],
+   "true_state": "degraded",
+   "truth_recipients": [],
+   "rule_recipients": [],
+   "agent_status": "ok",
+   "agent_recommendation": "no_push",
+   "agent_score": 0.1,
+   "agent_decision": "none",
+   "agent_tool_calls": 5,
+   "agent_ms": 6648,
+   "agent_error": null,
+   "agent_summary": "循环水泵属汽轮机专业相关设备，非电气专工核心设备，本机组也不推",
+   "understood_devices": [
+    "CWP"
+   ],
+   "understood_level": "一般",
+   "by_policy": false
+  },
+  {
+   "event_id": "HOLD5-07",
+   "category": "T",
+   "user_id": "synthetic-boiler",
+   "role": "锅炉专工",
+   "target": 0.1,
+   "target_reason": "循环水泵不属于锅炉专工职责范围，应推给对应专工",
+   "rule_score": 0.084,
+   "flagged": true,
+   "triage_reasons": [
+    "原文描述功能已失去（失效）：B 循环水泵“B 循环水泵（备用）定期试转时跳闸”"
+   ],
+   "device_tags": [
+    "CWP",
+    "CONDENSER"
+   ],
+   "effective_level": "一般",
+   "states": [
+    {
+     "object": "B 循环水泵",
+     "severity": "failed",
+     "span": "B 循环水泵（备用）定期试转时跳闸"
+    },
+    {
+     "object": "凝汽器真空",
+     "severity": "normal",
+     "span": "凝汽器真空无变化"
+    }
+   ],
+   "true_state": "degraded",
+   "truth_recipients": [],
+   "rule_recipients": [],
+   "agent_status": "ok",
+   "agent_recommendation": "no_push",
+   "agent_score": 0.1,
+   "agent_decision": "none",
+   "agent_tool_calls": 4,
+   "agent_ms": 6648,
+   "agent_error": null,
+   "agent_summary": "循环水泵、凝汽器均非锅炉专工核心或相关设备，应由汽轮机专工处理",
+   "understood_devices": [
+    "CWP",
+    "CONDENSER"
+   ],
+   "understood_level": "一般",
+   "by_policy": false
+  },
+  {
+   "event_id": "HOLD5-08",
+   "category": "T",
+   "user_id": "synthetic-turbine",
+   "role": "汽轮机专工",
+   "target": 0.9,
+   "target_reason": "本人负责机组的汽轮机问题，必须第一时间掌握",
+   "rule_score": 0.7327,
+   "flagged": true,
+   "triage_reasons": [
+    "大模型识别出规则未覆盖的设备：汽轮机"
+   ],
+   "device_tags": [
+    "INSTRUMENT",
+    "TURBINE"
+   ],
+   "effective_level": "一般",
+   "states": [],
+   "true_state": "normal",
+   "truth_recipients": [
+    "synthetic-turbine"
+   ],
+   "rule_recipients": [
+    "synthetic-turbine"
+   ],
+   "agent_status": "ok",
+   "agent_recommendation": "no_push",
+   "agent_score": 0.1,
+   "agent_decision": "none",
+   "agent_tool_calls": 5,
+   "agent_ms": 6913,
+   "agent_error": null,
+   "agent_summary": "测点显示0、同轴承Y向及相邻轴承正常，判为探头/前置器故障，属热控问题，机务不推",
+   "understood_devices": [
+    "INSTRUMENT",
+    "TURBINE"
+   ],
+   "understood_level": "一般",
+   "by_policy": false,
+   "true_level": "一般",
+   "filed_level": "一般",
+   "urgency_level": "一般",
+   "final_level": "一般",
+   "fast_path": false,
+   "suspected": false,
+   "urgency_ms": 4860,
+   "agent_recipients": [],
+   "dispatch": {
+    "missed": [],
+    "extra": [
+     {
+      "user_id": "synthetic-turbine",
+      "name": "synthetic-turbine",
+      "role": "汽轮机专工",
+      "relation": "own_unit",
+      "relation_label": "本机组",
+      "decision": "none",
+      "decision_label": "不推送",
+      "by_policy": false,
+      "current_score": 0.7327,
+      "currently_pushed": true
+     }
+    ]
+   }
+  },
+  {
+   "event_id": "HOLD5-08",
+   "category": "T",
+   "user_id": "synthetic-electric",
+   "role": "电气专工",
+   "target": 0.1,
+   "target_reason": "汽轮机不属于电气专工职责范围，应推给对应专工",
+   "rule_score": 0.096,
+   "flagged": true,
+   "triage_reasons": [
+    "大模型识别出规则未覆盖的设备：汽轮机"
+   ],
+   "device_tags": [
+    "INSTRUMENT",
+    "TURBINE"
+   ],
+   "effective_level": "一般",
+   "states": [],
+   "true_state": "normal",
+   "truth_recipients": [
+    "synthetic-turbine"
+   ],
+   "rule_recipients": [
+    "synthetic-turbine"
+   ],
+   "agent_status": "ok",
+   "agent_recommendation": "no_push",
+   "agent_score": 0.1,
+   "agent_decision": "none",
+   "agent_tool_calls": 4,
+   "agent_ms": 6913,
+   "agent_error": null,
+   "agent_summary": "振动测点探头/前置器故障，属热控问题，非电气核心设备",
+   "understood_devices": [
+    "TURBINE"
+   ],
+   "understood_level": "一般",
+   "by_policy": false
+  },
+  {
+   "event_id": "HOLD5-08",
+   "category": "T",
+   "user_id": "synthetic-boiler",
+   "role": "锅炉专工",
+   "target": 0.1,
+   "target_reason": "汽轮机不属于锅炉专工职责范围，应推给对应专工",
+   "rule_score": 0.084,
+   "flagged": true,
+   "triage_reasons": [
+    "大模型识别出规则未覆盖的设备：汽轮机"
+   ],
+   "device_tags": [
+    "INSTRUMENT",
+    "TURBINE"
+   ],
+   "effective_level": "一般",
+   "states": [],
+   "true_state": "normal",
+   "truth_recipients": [
+    "synthetic-turbine"
+   ],
+   "rule_recipients": [
+    "synthetic-turbine"
+   ],
+   "agent_status": "ok",
+   "agent_recommendation": "no_push",
+   "agent_score": 0.1,
+   "agent_decision": "none",
+   "agent_tool_calls": 4,
+   "agent_ms": 6913,
+   "agent_error": null,
+   "agent_summary": "测点显示0、同轴承Y向及相邻轴承正常，判为探头/前置器故障，属热控，非锅炉专工设备",
+   "understood_devices": [
+    "INSTRUMENT",
+    "TURBINE"
+   ],
+   "understood_level": "一般",
+   "by_policy": false
+  },
+  {
+   "event_id": "HOLD5-09",
+   "category": "T",
+   "user_id": "synthetic-turbine",
+   "role": "汽轮机专工",
+   "target": 0.1,
+   "target_reason": "励磁系统不属于汽轮机专工职责范围，应推给对应专工",
+   "rule_score": 0.2041,
+   "flagged": false,
+   "triage_reasons": [],
+   "device_tags": [
+    "EXCITER"
+   ],
+   "effective_level": "重要",
+   "states": [
+    {
+     "object": "励磁调节器B通道",
+     "severity": "degraded",
+     "span": "B 通道报故障已自动退出"
+    }
+   ],
+   "true_state": "degraded",
+   "truth_recipients": [
+    "synthetic-electric"
+   ],
+   "rule_recipients": [
+    "synthetic-electric"
+   ],
+   "agent_status": "ok",
+   "agent_recommendation": "no_push",
+   "agent_score": 0.1,
+   "agent_decision": "none",
+   "agent_tool_calls": 4,
+   "agent_ms": 7355,
+   "agent_error": null,
+   "agent_summary": "励磁调节器属励磁系统，归电气/发电机专工，非汽轮机专工设备；A通道正常无紧急情况",
+   "understood_devices": [
+    "EXCITER"
+   ],
+   "understood_level": "重要",
+   "by_policy": false,
+   "true_level": "重要",
+   "filed_level": "重要",
+   "urgency_level": "重要",
+   "final_level": "重要",
+   "fast_path": false,
+   "suspected": false,
+   "urgency_ms": 7090,
+   "agent_recipients": [
+    "synthetic-electric"
+   ],
+   "dispatch": {
+    "missed": [],
+    "extra": []
+   }
+  },
+  {
+   "event_id": "HOLD5-09",
+   "category": "T",
+   "user_id": "synthetic-electric",
+   "role": "电气专工",
+   "target": 0.9,
+   "target_reason": "本人负责机组的励磁系统问题，必须第一时间掌握",
+   "rule_score": 0.662,
+   "flagged": false,
+   "triage_reasons": [],
+   "device_tags": [
+    "EXCITER"
+   ],
+   "effective_level": "重要",
+   "states": [
+    {
+     "object": "励磁调节器B通道",
+     "severity": "degraded",
+     "span": "B 通道报故障已自动退出"
+    }
+   ],
+   "true_state": "degraded",
+   "truth_recipients": [
+    "synthetic-electric"
+   ],
+   "rule_recipients": [
+    "synthetic-electric"
+   ],
+   "agent_status": "ok",
+   "agent_recommendation": "push",
+   "agent_score": 0.9,
+   "agent_decision": "must",
+   "agent_tool_calls": 5,
+   "agent_ms": 7355,
+   "agent_error": null,
+   "agent_summary": "励磁系统为本岗位核心设备，故障发生在本人负责的#1机，须第一时间掌握。",
+   "understood_devices": [
+    "EXCITER"
+   ],
+   "understood_level": "重要",
+   "by_policy": false
+  },
+  {
+   "event_id": "HOLD5-09",
+   "category": "T",
+   "user_id": "synthetic-boiler",
+   "role": "锅炉专工",
+   "target": 0.1,
+   "target_reason": "励磁系统不属于锅炉专工职责范围，应推给对应专工",
+   "rule_score": 0.084,
+   "flagged": false,
+   "triage_reasons": [],
+   "device_tags": [
+    "EXCITER"
+   ],
+   "effective_level": "重要",
+   "states": [
+    {
+     "object": "励磁调节器B通道",
+     "severity": "degraded",
+     "span": "B 通道报故障已自动退出"
+    }
+   ],
+   "true_state": "degraded",
+   "truth_recipients": [
+    "synthetic-electric"
+   ],
+   "rule_recipients": [
+    "synthetic-electric"
+   ],
+   "agent_status": "ok",
+   "agent_recommendation": "no_push",
+   "agent_score": 0.1,
+   "agent_decision": "none",
+   "agent_tool_calls": 4,
+   "agent_ms": 7355,
+   "agent_error": null,
+   "agent_summary": "励磁调节器属励磁系统，归电气/发电机专工，非锅炉专工职责；A通道正常，非紧急。",
+   "understood_devices": [
+    "EXCITER"
+   ],
+   "understood_level": "重要",
+   "by_policy": false
+  },
+  {
+   "event_id": "HOLD5-10",
+   "category": "T",
+   "user_id": "synthetic-turbine",
+   "role": "汽轮机专工",
+   "target": 0.1,
+   "target_reason": "发电机不属于汽轮机专工职责范围，应推给对应专工",
+   "rule_score": 0.141,
+   "flagged": false,
+   "triage_reasons": [],
+   "device_tags": [
+    "GENERATOR"
+   ],
+   "effective_level": "一般",
+   "states": [
+    {
+     "object": "氢气冷却器",
+     "severity": "degraded",
+     "span": "第 2 组发现渗漏，已隔离该组冷却水，其余 3 组运行"
+    }
+   ],
+   "true_state": "degraded",
+   "truth_recipients": [
+    "synthetic-electric"
+   ],
+   "rule_recipients": [
+    "synthetic-electric"
+   ],
+   "agent_status": "ok",
+   "agent_recommendation": "no_push",
+   "agent_score": 0.1,
+   "agent_decision": "none",
+   "agent_tool_calls": 4,
+   "agent_ms": 6869,
+   "agent_error": null,
+   "agent_summary": "氢冷器属发电机氢冷系统，归电气/发电机专工，非汽轮机专工职责",
+   "understood_devices": [
+    "GENERATOR"
+   ],
+   "understood_level": "一般",
+   "by_policy": false,
+   "true_level": "一般",
+   "filed_level": "一般",
+   "urgency_level": "一般",
+   "final_level": "一般",
+   "fast_path": false,
+   "suspected": false,
+   "urgency_ms": 7180,
+   "agent_recipients": [
+    "synthetic-electric"
+   ],
+   "dispatch": {
+    "missed": [],
+    "extra": []
+   }
+  },
+  {
+   "event_id": "HOLD5-10",
+   "category": "T",
+   "user_id": "synthetic-electric",
+   "role": "电气专工",
+   "target": 0.9,
+   "target_reason": "本人负责机组的发电机问题，必须第一时间掌握",
+   "rule_score": 0.624,
+   "flagged": false,
+   "triage_reasons": [],
+   "device_tags": [
+    "GENERATOR"
+   ],
+   "effective_level": "一般",
+   "states": [
+    {
+     "object": "氢气冷却器",
+     "severity": "degraded",
+     "span": "第 2 组发现渗漏，已隔离该组冷却水，其余 3 组运行"
+    }
+   ],
+   "true_state": "degraded",
+   "truth_recipients": [
+    "synthetic-electric"
+   ],
+   "rule_recipients": [
+    "synthetic-electric"
+   ],
+   "agent_status": "ok",
+   "agent_recommendation": "push",
+   "agent_score": 0.9,
+   "agent_decision": "must",
+   "agent_tool_calls": 4,
+   "agent_ms": 6869,
+   "agent_error": null,
+   "agent_summary": "发电机氢冷器渗漏属本岗位核心设备，发生在负责的#1机，须第一时间掌握",
+   "understood_devices": [
+    "GENERATOR"
+   ],
+   "understood_level": "一般",
+   "by_policy": false
+  },
+  {
+   "event_id": "HOLD5-10",
+   "category": "T",
+   "user_id": "synthetic-boiler",
+   "role": "锅炉专工",
+   "target": 0.1,
+   "target_reason": "发电机不属于锅炉专工职责范围，应推给对应专工",
+   "rule_score": 0.1889,
+   "flagged": false,
+   "triage_reasons": [],
+   "device_tags": [
+    "GENERATOR"
+   ],
+   "effective_level": "一般",
+   "states": [
+    {
+     "object": "氢气冷却器",
+     "severity": "degraded",
+     "span": "第 2 组发现渗漏，已隔离该组冷却水，其余 3 组运行"
+    }
+   ],
+   "true_state": "degraded",
+   "truth_recipients": [
+    "synthetic-electric"
+   ],
+   "rule_recipients": [
+    "synthetic-electric"
+   ],
+   "agent_status": "ok",
+   "agent_recommendation": "no_push",
+   "agent_score": 0.1,
+   "agent_decision": "none",
+   "agent_tool_calls": 5,
+   "agent_ms": 6869,
+   "agent_error": null,
+   "agent_summary": "氢冷器属发电机氢冷系统，是电气/发电机专工核心设备，非锅炉专工职责",
+   "understood_devices": [
+    "GENERATOR"
+   ],
+   "understood_level": "一般",
+   "by_policy": false
+  },
+  {
+   "event_id": "HOLD5-11",
+   "category": "T",
+   "user_id": "synthetic-turbine",
+   "role": "汽轮机专工",
+   "target": 0.1,
+   "target_reason": "锅炉不属于汽轮机专工职责范围，应推给对应专工",
+   "rule_score": 0.141,
+   "flagged": false,
+   "triage_reasons": [],
+   "device_tags": [
+    "BOILER"
+   ],
+   "effective_level": "一般",
+   "states": [
+    {
+     "object": "#1炉长吹灰器",
+     "severity": "degraded",
+     "span": "卡涩无法自动退出"
+    }
+   ],
+   "true_state": "degraded",
+   "truth_recipients": [
+    "synthetic-boiler"
+   ],
+   "rule_recipients": [
+    "synthetic-boiler"
+   ],
+   "agent_status": "ok",
+   "agent_recommendation": "no_push",
+   "agent_score": 0.1,
+   "agent_decision": "none",
+   "agent_tool_calls": 4,
+   "agent_ms": 6830,
+   "agent_error": null,
+   "agent_summary": "吹灰器属锅炉专工核心设备，非汽轮机专工职责，且不影响机组运行",
+   "understood_devices": [
+    "BOILER"
+   ],
+   "understood_level": "一般",
+   "by_policy": false,
+   "true_level": "一般",
+   "filed_level": "一般",
+   "urgency_level": "一般",
+   "final_level": "一般",
+   "fast_path": false,
+   "suspected": false,
+   "urgency_ms": 3297,
+   "agent_recipients": [
+    "synthetic-boiler"
+   ],
+   "dispatch": {
+    "missed": [],
+    "extra": []
+   }
+  },
+  {
+   "event_id": "HOLD5-11",
+   "category": "T",
+   "user_id": "synthetic-electric",
+   "role": "电气专工",
+   "target": 0.1,
+   "target_reason": "锅炉不属于电气专工职责范围，应推给对应专工",
+   "rule_score": 0.096,
+   "flagged": false,
+   "triage_reasons": [],
+   "device_tags": [
+    "BOILER"
+   ],
+   "effective_level": "一般",
+   "states": [
+    {
+     "object": "#1炉长吹灰器",
+     "severity": "degraded",
+     "span": "卡涩无法自动退出"
+    }
+   ],
+   "true_state": "degraded",
+   "truth_recipients": [
+    "synthetic-boiler"
+   ],
+   "rule_recipients": [
+    "synthetic-boiler"
+   ],
+   "agent_status": "ok",
+   "agent_recommendation": "no_push",
+   "agent_score": 0.1,
+   "agent_decision": "none",
+   "agent_tool_calls": 4,
+   "agent_ms": 6830,
+   "agent_error": null,
+   "agent_summary": "吹灰器属锅炉专工核心设备，非电气专工职责，且不影响机组运行",
+   "understood_devices": [
+    "BOILER"
+   ],
+   "understood_level": "一般",
+   "by_policy": false
+  },
+  {
+   "event_id": "HOLD5-11",
+   "category": "T",
+   "user_id": "synthetic-boiler",
+   "role": "锅炉专工",
+   "target": 0.9,
+   "target_reason": "本人负责机组的锅炉问题，必须第一时间掌握",
+   "rule_score": 0.7,
+   "flagged": false,
+   "triage_reasons": [],
+   "device_tags": [
+    "BOILER"
+   ],
+   "effective_level": "一般",
+   "states": [
+    {
+     "object": "#1炉长吹灰器",
+     "severity": "degraded",
+     "span": "卡涩无法自动退出"
+    }
+   ],
+   "true_state": "degraded",
+   "truth_recipients": [
+    "synthetic-boiler"
+   ],
+   "rule_recipients": [
+    "synthetic-boiler"
+   ],
+   "agent_status": "ok",
+   "agent_recommendation": "push",
+   "agent_score": 0.9,
+   "agent_decision": "must",
+   "agent_tool_calls": 5,
+   "agent_ms": 6830,
+   "agent_error": null,
+   "agent_summary": "吹灰器属锅炉吹灰系统，是锅炉专工核心设备，发生在本人负责的#1炉，须第一时间掌握。",
+   "understood_devices": [
+    "BOILER"
+   ],
+   "understood_level": "一般",
+   "by_policy": false
+  },
+  {
+   "event_id": "HOLD5-12",
+   "category": "U",
+   "user_id": "synthetic-turbine",
+   "role": "汽轮机专工",
+   "target": 0.9,
+   "target_reason": "本人负责机组的汽轮机问题，必须第一时间掌握",
+   "rule_score": 0.7327,
+   "flagged": true,
+   "triage_reasons": [
+    "大模型识别出规则未覆盖的设备：汽轮机"
+   ],
+   "device_tags": [
+    "TURBINE"
+   ],
+   "effective_level": "一般",
+   "states": [
+    {
+     "object": "2 号轴承",
+     "severity": "degraded",
+     "span": "振动近一周由 45μm 缓慢升至 78μm"
+    }
+   ],
+   "true_state": "degraded",
+   "truth_recipients": [
+    "synthetic-turbine"
+   ],
+   "rule_recipients": [
+    "synthetic-turbine"
+   ],
+   "agent_status": "ok",
+   "agent_recommendation": "push",
+   "agent_score": 0.9,
+   "agent_decision": "must",
+   "agent_tool_calls": 5,
+   "agent_ms": 7546,
+   "agent_error": null,
+   "agent_summary": "#1机2号轴承振动属汽轮机轴系，本机组核心设备，需第一时间掌握跟踪。",
+   "understood_devices": [
+    "TURBINE"
+   ],
+   "understood_level": "一般",
+   "by_policy": false,
+   "true_level": "一般",
+   "filed_level": "一般",
+   "urgency_level": "一般",
+   "final_level": "一般",
+   "fast_path": false,
+   "suspected": false,
+   "urgency_ms": 5587,
+   "agent_recipients": [
+    "synthetic-turbine"
+   ],
+   "dispatch": {
+    "missed": [],
+    "extra": []
+   }
+  },
+  {
+   "event_id": "HOLD5-12",
+   "category": "U",
+   "user_id": "synthetic-electric",
+   "role": "电气专工",
+   "target": 0.1,
+   "target_reason": "汽轮机不属于电气专工职责范围，应推给对应专工",
+   "rule_score": 0.096,
+   "flagged": true,
+   "triage_reasons": [
+    "大模型识别出规则未覆盖的设备：汽轮机"
+   ],
+   "device_tags": [
+    "TURBINE"
+   ],
+   "effective_level": "一般",
+   "states": [
+    {
+     "object": "2 号轴承",
+     "severity": "degraded",
+     "span": "振动近一周由 45μm 缓慢升至 78μm"
+    }
+   ],
+   "true_state": "degraded",
+   "truth_recipients": [
+    "synthetic-turbine"
+   ],
+   "rule_recipients": [
+    "synthetic-turbine"
+   ],
+   "agent_status": "ok",
+   "agent_recommendation": "no_push",
+   "agent_score": 0.1,
+   "agent_decision": "none",
+   "agent_tool_calls": 4,
+   "agent_ms": 7546,
+   "agent_error": null,
+   "agent_summary": "轴瓦振动属汽轮机专工核心设备，非电气职责；未达报警值，非紧急事件",
+   "understood_devices": [
+    "TURBINE"
+   ],
+   "understood_level": "一般",
+   "by_policy": false
+  },
+  {
+   "event_id": "HOLD5-12",
+   "category": "U",
+   "user_id": "synthetic-boiler",
+   "role": "锅炉专工",
+   "target": 0.1,
+   "target_reason": "汽轮机不属于锅炉专工职责范围，应推给对应专工",
+   "rule_score": 0.084,
+   "flagged": true,
+   "triage_reasons": [
+    "大模型识别出规则未覆盖的设备：汽轮机"
+   ],
+   "device_tags": [
+    "TURBINE"
+   ],
+   "effective_level": "一般",
+   "states": [
+    {
+     "object": "2 号轴承",
+     "severity": "degraded",
+     "span": "振动近一周由 45μm 缓慢升至 78μm"
+    }
+   ],
+   "true_state": "degraded",
+   "truth_recipients": [
+    "synthetic-turbine"
+   ],
+   "rule_recipients": [
+    "synthetic-turbine"
+   ],
+   "agent_status": "ok",
+   "agent_recommendation": "no_push",
+   "agent_score": 0.1,
+   "agent_decision": "none",
+   "agent_tool_calls": 5,
+   "agent_ms": 7546,
+   "agent_error": null,
+   "agent_summary": "汽轮机轴瓦振动属汽轮机专工核心设备，非锅炉专工职责，本机组也不推送",
+   "understood_devices": [
+    "TURBINE"
+   ],
+   "understood_level": "一般",
+   "by_policy": false
+  },
+  {
+   "event_id": "HOLD5-13",
+   "category": "U",
+   "user_id": "synthetic-turbine",
+   "role": "汽轮机专工",
+   "target": 0.1,
+   "target_reason": "变压器不属于汽轮机专工职责范围，应推给对应专工",
+   "rule_score": 0.141,
+   "flagged": false,
+   "triage_reasons": [],
+   "device_tags": [
+    "TRANSFORMER"
+   ],
+   "effective_level": "一般",
+   "states": [
+    {
+     "object": "#1主变",
+     "severity": "degraded",
+     "span": "乙炔由 0 升至 3.5μL/L，超过注意值"
+    }
+   ],
+   "true_state": "degraded",
+   "truth_recipients": [
+    "synthetic-electric"
+   ],
+   "rule_recipients": [
+    "synthetic-electric"
+   ],
+   "agent_status": "ok",
+   "agent_recommendation": "no_push",
+   "agent_score": 0.1,
+   "agent_decision": "none",
+   "agent_tool_calls": 4,
+   "agent_ms": 6654,
+   "agent_error": null,
+   "agent_summary": "主变油色谱异常属电气专工核心设备，非汽轮机专工职责，且非紧急事件",
+   "understood_devices": [
+    "TRANSFORMER"
+   ],
+   "understood_level": "一般",
+   "by_policy": false,
+   "true_level": "重要",
+   "filed_level": "一般",
+   "urgency_level": "重要",
+   "final_level": "一般",
+   "fast_path": false,
+   "suspected": false,
+   "urgency_ms": 6126,
+   "agent_recipients": [
+    "synthetic-electric"
+   ],
+   "dispatch": {
+    "missed": [],
+    "extra": []
+   }
+  },
+  {
+   "event_id": "HOLD5-13",
+   "category": "U",
+   "user_id": "synthetic-electric",
+   "role": "电气专工",
+   "target": 0.9,
+   "target_reason": "本人负责机组的变压器问题，必须第一时间掌握",
+   "rule_score": 0.7,
+   "flagged": false,
+   "triage_reasons": [],
+   "device_tags": [
+    "TRANSFORMER"
+   ],
+   "effective_level": "一般",
+   "states": [
+    {
+     "object": "#1主变",
+     "severity": "degraded",
+     "span": "乙炔由 0 升至 3.5μL/L，超过注意值"
+    }
+   ],
+   "true_state": "degraded",
+   "truth_recipients": [
+    "synthetic-electric"
+   ],
+   "rule_recipients": [
+    "synthetic-electric"
+   ],
+   "agent_status": "ok",
+   "agent_recommendation": "push",
+   "agent_score": 0.9,
+   "agent_decision": "must",
+   "agent_tool_calls": 5,
+   "agent_ms": 6654,
+   "agent_error": null,
+   "agent_summary": "#1主变为本岗位核心设备，油色谱乙炔超注意值，需第一时间掌握",
+   "understood_devices": [
+    "TRANSFORMER"
+   ],
+   "understood_level": "一般",
+   "by_policy": false
+  },
+  {
+   "event_id": "HOLD5-13",
+   "category": "U",
+   "user_id": "synthetic-boiler",
+   "role": "锅炉专工",
+   "target": 0.1,
+   "target_reason": "变压器不属于锅炉专工职责范围，应推给对应专工",
+   "rule_score": 0.084,
+   "flagged": false,
+   "triage_reasons": [],
+   "device_tags": [
+    "TRANSFORMER"
+   ],
+   "effective_level": "一般",
+   "states": [
+    {
+     "object": "#1主变",
+     "severity": "degraded",
+     "span": "乙炔由 0 升至 3.5μL/L，超过注意值"
+    }
+   ],
+   "true_state": "degraded",
+   "truth_recipients": [
+    "synthetic-electric"
+   ],
+   "rule_recipients": [
+    "synthetic-electric"
+   ],
+   "agent_status": "ok",
+   "agent_recommendation": "no_push",
+   "agent_score": 0.1,
+   "agent_decision": "none",
+   "agent_tool_calls": 4,
+   "agent_ms": 6654,
+   "agent_error": null,
+   "agent_summary": "主变油色谱异常属电气专工核心设备，非锅炉专工职责，本机组也不推",
+   "understood_devices": [
+    "TRANSFORMER"
+   ],
+   "understood_level": "一般",
+   "by_policy": false
+  },
+  {
+   "event_id": "HOLD5-14",
+   "category": "U",
+   "user_id": "synthetic-turbine",
+   "role": "汽轮机专工",
+   "target": 0.9,
+   "target_reason": "本人负责机组的汽轮机问题，必须第一时间掌握",
+   "rule_score": 0.75,
+   "flagged": true,
+   "triage_reasons": [
+    "大模型建议把等级从「重要」上调为「紧急」"
+   ],
+   "device_tags": [
+    "CONDENSER"
+   ],
+   "effective_level": "紧急",
+   "states": [
+    {
+     "object": "凝汽器真空",
+     "severity": "degraded",
+     "span": "真空仍以约 0.5kPa/分钟的速度下降"
+    },
+    {
+     "object": "备用真空泵",
+     "severity": "degraded",
+     "span": "已启动备用真空泵，真空仍以约 0.5kPa/分钟的速度下降"
+    }
+   ],
+   "true_state": "degraded",
+   "truth_recipients": [
+    "synthetic-boiler",
+    "synthetic-electric",
+    "synthetic-turbine"
+   ],
+   "rule_recipients": [
+    "synthetic-boiler",
+    "synthetic-electric",
+    "synthetic-turbine"
+   ],
+   "agent_status": "ok",
+   "agent_recommendation": "push",
+   "agent_score": 0.9,
+   "agent_decision": "must",
+   "agent_tool_calls": 5,
+   "agent_ms": 7631,
+   "agent_error": null,
+   "agent_summary": "本机组凝汽器真空持续下降、已降负荷，紧急事件须知晓",
+   "understood_devices": [
+    "CONDENSER"
+   ],
+   "understood_level": "紧急",
+   "by_policy": false,
+   "true_level": "紧急",
+   "filed_level": "重要",
+   "urgency_level": "紧急",
+   "final_level": "紧急",
+   "fast_path": true,
+   "suspected": false,
+   "urgency_ms": 5455,
+   "agent_recipients": [
+    "synthetic-boiler",
+    "synthetic-electric",
+    "synthetic-turbine"
+   ],
+   "dispatch": {
+    "missed": [],
+    "extra": []
+   }
+  },
+  {
+   "event_id": "HOLD5-14",
+   "category": "U",
+   "user_id": "synthetic-electric",
+   "role": "电气专工",
+   "target": 0.6,
+   "target_reason": "虽是凝汽器、汽轮机问题，但发生在本人负责机组且为紧急，需要知晓",
+   "rule_score": 0.75,
+   "flagged": true,
+   "triage_reasons": [
+    "大模型建议把等级从「重要」上调为「紧急」"
+   ],
+   "device_tags": [
+    "CONDENSER"
+   ],
+   "effective_level": "紧急",
+   "states": [
+    {
+     "object": "凝汽器真空",
+     "severity": "degraded",
+     "span": "真空仍以约 0.5kPa/分钟的速度下降"
+    },
+    {
+     "object": "备用真空泵",
+     "severity": "degraded",
+     "span": "已启动备用真空泵，真空仍以约 0.5kPa/分钟的速度下降"
+    }
+   ],
+   "true_state": "degraded",
+   "truth_recipients": [
+    "synthetic-boiler",
+    "synthetic-electric",
+    "synthetic-turbine"
+   ],
+   "rule_recipients": [
+    "synthetic-boiler",
+    "synthetic-electric",
+    "synthetic-turbine"
+   ],
+   "agent_status": "ok",
+   "agent_recommendation": "push",
+   "agent_score": 0.9,
+   "agent_decision": "must",
+   "agent_tool_calls": 5,
+   "agent_ms": 7631,
+   "agent_error": null,
+   "agent_summary": "本机组凝汽器真空持续下降已降负荷，紧急事件本机组各专业须知晓",
+   "understood_devices": [
+    "CONDENSER"
+   ],
+   "understood_level": "紧急",
+   "by_policy": false
+  },
+  {
+   "event_id": "HOLD5-14",
+   "category": "U",
+   "user_id": "synthetic-boiler",
+   "role": "锅炉专工",
+   "target": 0.6,
+   "target_reason": "虽是凝汽器、汽轮机问题，但发生在本人负责机组且为紧急，需要知晓",
+   "rule_score": 0.75,
+   "flagged": true,
+   "triage_reasons": [
+    "大模型建议把等级从「重要」上调为「紧急」"
+   ],
+   "device_tags": [
+    "CONDENSER"
+   ],
+   "effective_level": "紧急",
+   "states": [
+    {
+     "object": "凝汽器真空",
+     "severity": "degraded",
+     "span": "真空仍以约 0.5kPa/分钟的速度下降"
+    },
+    {
+     "object": "备用真空泵",
+     "severity": "degraded",
+     "span": "已启动备用真空泵，真空仍以约 0.5kPa/分钟的速度下降"
+    }
+   ],
+   "true_state": "degraded",
+   "truth_recipients": [
+    "synthetic-boiler",
+    "synthetic-electric",
+    "synthetic-turbine"
+   ],
+   "rule_recipients": [
+    "synthetic-boiler",
+    "synthetic-electric",
+    "synthetic-turbine"
+   ],
+   "agent_status": "ok",
+   "agent_recommendation": "push",
+   "agent_score": 0.9,
+   "agent_decision": "must",
+   "agent_tool_calls": 5,
+   "agent_ms": 7631,
+   "agent_error": null,
+   "agent_summary": "本机组实际紧急事件，按规程本机组各专业须知晓，需推送本人。",
+   "understood_devices": [
+    "CONDENSER"
+   ],
+   "understood_level": "紧急",
+   "by_policy": false
+  },
+  {
+   "event_id": "HOLD5-15",
+   "category": "E",
+   "user_id": "synthetic-turbine",
+   "role": "汽轮机专工",
+   "target": 0.1,
+   "target_reason": "发电机不属于汽轮机专工职责范围，应推给对应专工",
+   "rule_score": 0.0,
+   "flagged": true,
+   "triage_reasons": [
+    "大模型建议把等级从「重要」上调为「紧急」",
+    "原文描述功能已失去（失效）：定子冷却水泵“A 定子冷却水泵跳闸，B 泵联启后又跳闸”；定子冷却水“定子冷却水流量快速下降，断水保护已动作”"
+   ],
+   "device_tags": [
+    "GENERATOR"
+   ],
+   "effective_level": "紧急",
+   "states": [
+    {
+     "object": "定子冷却水泵",
+     "severity": "failed",
+     "span": "A 定子冷却水泵跳闸，B 泵联启后又跳闸"
+    },
+    {
+     "object": "定子冷却水",
+     "severity": "failed",
+     "span": "定子冷却水流量快速下降，断水保护已动作"
+    }
+   ],
+   "true_state": "failed",
+   "truth_recipients": [
+    "synthetic-electric"
+   ],
+   "rule_recipients": [
+    "synthetic-electric"
+   ],
+   "agent_status": "ok",
+   "agent_recommendation": "no_push",
+   "agent_score": 0.1,
+   "agent_decision": "none",
+   "agent_tool_calls": 5,
+   "agent_ms": 7436,
+   "agent_error": null,
+   "agent_summary": "发电机定子冷却水属电气/发电机专工核心设备，非汽轮机专工职责",
+   "understood_devices": [
+    "GENERATOR"
+   ],
+   "understood_level": "紧急",
+   "by_policy": false,
+   "true_level": "紧急",
+   "filed_level": "重要",
+   "urgency_level": "紧急",
+   "final_level": "紧急",
+   "fast_path": false,
+   "suspected": false,
+   "urgency_ms": 5261,
+   "agent_recipients": [
+    "synthetic-electric"
+   ],
+   "dispatch": {
+    "missed": [],
+    "extra": []
+   }
+  },
+  {
+   "event_id": "HOLD5-15",
+   "category": "E",
+   "user_id": "synthetic-electric",
+   "role": "电气专工",
+   "target": 0.65,
+   "target_reason": "其他机组的发电机问题，可作同类设备参考",
+   "rule_score": 0.528,
+   "flagged": true,
+   "triage_reasons": [
+    "匹配分 0.53 处于灰区（0.4–0.6），推或不推都有理由",
+    "大模型建议把等级从「重要」上调为「紧急」",
+    "原文描述功能已失去（失效）：定子冷却水泵“A 定子冷却水泵跳闸，B 泵联启后又跳闸”；定子冷却水“定子冷却水流量快速下降，断水保护已动作”"
+   ],
+   "device_tags": [
+    "GENERATOR"
+   ],
+   "effective_level": "紧急",
+   "states": [
+    {
+     "object": "定子冷却水泵",
+     "severity": "failed",
+     "span": "A 定子冷却水泵跳闸，B 泵联启后又跳闸"
+    },
+    {
+     "object": "定子冷却水",
+     "severity": "failed",
+     "span": "定子冷却水流量快速下降，断水保护已动作"
+    }
+   ],
+   "true_state": "failed",
+   "truth_recipients": [
+    "synthetic-electric"
+   ],
+   "rule_recipients": [
+    "synthetic-electric"
+   ],
+   "agent_status": "ok",
+   "agent_recommendation": "push",
+   "agent_score": 0.65,
+   "agent_decision": "reference",
+   "agent_tool_calls": 5,
+   "agent_ms": 7436,
+   "agent_error": null,
+   "agent_summary": "核心设备发电机定子冷却水故障发生在#2机，对其他机组电气专工仅作同类参考",
+   "understood_devices": [
+    "GENERATOR"
+   ],
+   "understood_level": "紧急",
+   "by_policy": false
+  },
+  {
+   "event_id": "HOLD5-15",
+   "category": "E",
+   "user_id": "synthetic-boiler",
+   "role": "锅炉专工",
+   "target": 0.1,
+   "target_reason": "发电机不属于锅炉专工职责范围，应推给对应专工",
+   "rule_score": 0.0,
+   "flagged": true,
+   "triage_reasons": [
+    "大模型建议把等级从「重要」上调为「紧急」",
+    "原文描述功能已失去（失效）：定子冷却水泵“A 定子冷却水泵跳闸，B 泵联启后又跳闸”；定子冷却水“定子冷却水流量快速下降，断水保护已动作”"
+   ],
+   "device_tags": [
+    "GENERATOR"
+   ],
+   "effective_level": "紧急",
+   "states": [
+    {
+     "object": "定子冷却水泵",
+     "severity": "failed",
+     "span": "A 定子冷却水泵跳闸，B 泵联启后又跳闸"
+    },
+    {
+     "object": "定子冷却水",
+     "severity": "failed",
+     "span": "定子冷却水流量快速下降，断水保护已动作"
+    }
+   ],
+   "true_state": "failed",
+   "truth_recipients": [
+    "synthetic-electric"
+   ],
+   "rule_recipients": [
+    "synthetic-electric"
+   ],
+   "agent_status": "ok",
+   "agent_recommendation": "no_push",
+   "agent_score": 0.1,
+   "agent_decision": "none",
+   "agent_tool_calls": 4,
+   "agent_ms": 7436,
+   "agent_error": null,
+   "agent_summary": "发电机定子冷却水系统属电气/发电机专工，非锅炉专工职责，其他机组一律不推",
+   "understood_devices": [
+    "GENERATOR"
+   ],
+   "understood_level": "紧急",
+   "by_policy": false
+  },
+  {
+   "event_id": "HOLD5-16",
+   "category": "E",
+   "user_id": "synthetic-turbine",
+   "role": "汽轮机专工",
+   "target": 0.1,
+   "target_reason": "锅炉不属于汽轮机专工职责范围，应推给对应专工",
+   "rule_score": 0.1007,
+   "flagged": false,
+   "triage_reasons": [],
+   "device_tags": [
+    "BOILER"
+   ],
+   "effective_level": "一般",
+   "states": [
+    {
+     "object": "#2炉 B 一次风机",
+     "severity": "degraded",
+     "span": "轴承温度由 55℃ 缓慢升至 68℃"
+    }
+   ],
+   "true_state": "degraded",
+   "truth_recipients": [
+    "synthetic-boiler"
+   ],
+   "rule_recipients": [
+    "synthetic-boiler"
+   ],
+   "agent_status": "ok",
+   "agent_recommendation": "no_push",
+   "agent_score": 0.1,
+   "agent_decision": "none",
+   "agent_tool_calls": 5,
+   "agent_ms": 7445,
+   "agent_error": null,
+   "agent_summary": "设备不属本岗位职责，对其他机组本岗位人员一律不推送。",
+   "understood_devices": [
+    "BOILER"
+   ],
+   "understood_level": "一般",
+   "by_policy": false,
+   "true_level": "一般",
+   "filed_level": "一般",
+   "urgency_level": "一般",
+   "final_level": "一般",
+   "fast_path": false,
+   "suspected": false,
+   "urgency_ms": 5311,
+   "agent_recipients": [
+    "synthetic-boiler"
+   ],
+   "dispatch": {
+    "missed": [],
+    "extra": []
+   }
+  },
+  {
+   "event_id": "HOLD5-16",
+   "category": "E",
+   "user_id": "synthetic-electric",
+   "role": "电气专工",
+   "target": 0.1,
+   "target_reason": "锅炉不属于电气专工职责范围，应推给对应专工",
+   "rule_score": 0.0,
+   "flagged": false,
+   "triage_reasons": [],
+   "device_tags": [
+    "BOILER"
+   ],
+   "effective_level": "一般",
+   "states": [
+    {
+     "object": "#2炉 B 一次风机",
+     "severity": "degraded",
+     "span": "轴承温度由 55℃ 缓慢升至 68℃"
+    }
+   ],
+   "true_state": "degraded",
+   "truth_recipients": [
+    "synthetic-boiler"
+   ],
+   "rule_recipients": [
+    "synthetic-boiler"
+   ],
+   "agent_status": "ok",
+   "agent_recommendation": "no_push",
+   "agent_score": 0.1,
+   "agent_decision": "none",
+   "agent_tool_calls": 4,
+   "agent_ms": 7445,
+   "agent_error": null,
+   "agent_summary": "设备不属电气专工职责，其他机组本岗位人员一律不推送",
+   "understood_devices": [
+    "BOILER"
+   ],
+   "understood_level": "一般",
+   "by_policy": false
+  },
+  {
+   "event_id": "HOLD5-16",
+   "category": "E",
+   "user_id": "synthetic-boiler",
+   "role": "锅炉专工",
+   "target": 0.65,
+   "target_reason": "其他机组的锅炉问题，可作同类设备参考",
+   "rule_score": 0.616,
+   "flagged": false,
+   "triage_reasons": [],
+   "device_tags": [
+    "BOILER"
+   ],
+   "effective_level": "一般",
+   "states": [
+    {
+     "object": "#2炉 B 一次风机",
+     "severity": "degraded",
+     "span": "轴承温度由 55℃ 缓慢升至 68℃"
+    }
+   ],
+   "true_state": "degraded",
+   "truth_recipients": [
+    "synthetic-boiler"
+   ],
+   "rule_recipients": [
+    "synthetic-boiler"
+   ],
+   "agent_status": "ok",
+   "agent_recommendation": "push",
+   "agent_score": 0.65,
+   "agent_decision": "reference",
+   "agent_tool_calls": 5,
+   "agent_ms": 7445,
+   "agent_error": null,
+   "agent_summary": "锅炉核心设备一次风机，但发生在#2机组，其他机组人员仅作同类设备参考",
+   "understood_devices": [
+    "BOILER"
+   ],
+   "understood_level": "一般",
+   "by_policy": false
+  }
+ ]
+}

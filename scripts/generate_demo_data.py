@@ -93,6 +93,7 @@ def generate(count=320, seed=20260909):
         ('synthetic-turbine', '汽轮机专工', {'TURBINE': 1.0, 'FWP': 0.7}, {'FAULT_VIBRATION': 0.8}),
         ('synthetic-electric', '电气专工', {'TRANSFORMER': 1.0, 'GENERATOR': 0.8, 'EXCITER': 0.9}, {'FAULT_ELECTRICAL': 0.8}),
         ('synthetic-boiler', '锅炉专工', {'BOILER': 1.0, 'FWP': 0.8}, {'FAULT_LEAKAGE': 0.8}),
+        ('synthetic-instrument', '热控专工', {'INSTRUMENT': 1.0, 'DCS': 1.0}, {'FAULT_CONTROL': 0.8}),
     ]:
         profiles.append(dict(user_id=user_id, role=role, responsible_units=['#1'],
                              device_interests=devices, mfr_interests={}, fault_interests=faults,

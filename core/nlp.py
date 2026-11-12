@@ -74,6 +74,9 @@ DEVICE_TYPE_DICT: dict[str, str] = {
     "除尘器": "ESP",
     "DEH": "DEH_CTRL", "调速": "GOV_CTRL",
     "DCS": "DCS",
+    # 热工测点、仪表与执行机构（热控专工负责）
+    "测点": "INSTRUMENT", "变送器": "INSTRUMENT", "探头": "INSTRUMENT", "前置器": "INSTRUMENT",
+    "执行机构": "INSTRUMENT", "定位器": "INSTRUMENT", "热控": "INSTRUMENT",
 }
 
 MANUFACTURER_DICT: dict[str, str] = {

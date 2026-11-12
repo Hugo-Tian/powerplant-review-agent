@@ -8,6 +8,7 @@ import {
 import ScoreGauge from './components/ScoreGauge.vue'
 import LearningView from './components/LearningView.vue'
 import DutyView from './components/DutyView.vue'
+import ConsultPanel from './components/ConsultPanel.vue'
 import dataset from '../../data/synthetic/dataset.json'
 import sampleRequests from '../../data/synthetic/predict_requests.json'
 
@@ -564,6 +565,7 @@ onMounted(() => {
                   <button @click="dispatchOrder(selected)" :disabled="!llm?.enabled || busy">按岗位调查</button>
                 </template>
               </section>
+              <ConsultPanel :event-id="selected.order.event_id" :enabled="!!llm?.enabled" :busy="busy" />
               <section v-if="selected.latest_prediction.analysis?.level_review" class="fp-block ai-review">
                 <h3>AI 等级复核：{{ selected.latest_prediction.analysis.level_review.from_level }} 上调为 {{ selected.latest_prediction.analysis.level_review.to_level }}</h3>
                 <p>{{ selected.latest_prediction.analysis.level_review.reason }}</p>

@@ -191,6 +191,23 @@
       },
       "keyword_interests": {},
       "personal_tags": []
+    },
+    {
+      "user_id": "synthetic-instrument",
+      "role": "热控专工",
+      "responsible_units": [
+        "#1"
+      ],
+      "device_interests": {
+        "INSTRUMENT": 1.0,
+        "DCS": 1.0
+      },
+      "mfr_interests": {},
+      "fault_interests": {
+        "FAULT_CONTROL": 0.8
+      },
+      "keyword_interests": {},
+      "personal_tags": []
     }
   ],
   "orders": [

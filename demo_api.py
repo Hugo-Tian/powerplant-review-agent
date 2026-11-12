@@ -768,6 +768,29 @@ def create_app(db_path: str | Path | None = None, *, llm_config: LLMConfig | Non
                 "todo": len(dispatch_todo()), "dispatched": len(runs)}
 
     # ── 值班长：一个班次的工单放在一起看 ─────────────────────────────────
+    @router.post("/orders/{event_id}/consult", tags=["审核助手"],
+                 summary="多专业会诊：接单 → 机务 / 电气 / 热控专家独立诊断 →（有分歧时）交叉质询 → 原因排序 → 安全措施 → 派工建议")
+    def consult_order(event_id: str):
+        order = find_order(event_id)
+        if (off := agent_unavailable("多专业会诊")):
+            return off
+        from core.agent_consult import ConsultAgent  # heavy import, only when used
+        prediction = next(iter(store().latest_for_event(event_id).values()), None)
+        out = ConsultAgent(app.state.analyzer.config).run(order, prediction)
+        return store().save_consult_run(event_id, out)
+
+    @router.get("/orders/{event_id}/consult", tags=["审核助手"], summary="读取最近一次多专业会诊")
+    def get_consult(event_id: str):
+        run = store().latest_consult_run(event_id)
+        if run is None:
+            raise HTTPException(status_code=404, detail="这条工单还没有会诊")
+        return run
+
+    @router.get("/roster", tags=["用户与画像"], summary="虚构电厂人员名单：专工、检修人员（技能、等级、班次、在手任务）、值班人员与排班")
+    def get_roster():
+        from core.consult import roster
+        return roster()
+
     @router.post("/shift/review", tags=["审核助手"],
                  summary="值班长智能体：把一个班次的工单放在一起看，找出同机组同设备接连出问题、重复录入等（只给建议）")
     def shift_review(body: ShiftReviewInput = ShiftReviewInput()):

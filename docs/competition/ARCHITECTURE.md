@@ -29,6 +29,8 @@
 | 紧急程度智能体 | `core/agent_urgency.py` | 每条工单判断实际等级；可查同机组近期工单、相似工单等级、部件知识库 | 只能维持或上调填报等级，上调须引用原文；独自判紧急时只转值班人员确认，不直接触发推送 |
 | 按岗位调查 | `core/agent_dispatch.py` | 每个岗位一个 ReActAgent 并行，判断本机组 / 其他机组的本岗位人员“必须推送 / 可作参考 / 不推送”，代码展开到每个人，找出漏推、多推 | 一条工单一次，调查次数不随人数增长；见图 2 |
 | 值班长 | `core/agent_shift.py` | 一个 ReActAgent 读一个班次的全部工单，找出同机组同设备接连出问题、重复录入、应升级的工单和交接班提醒 | 只给建议；工单须在本班次内，分组发现须同一机组，证据须来自调用过的工具 |
+| 多专业会诊 | `core/agent_consult.py`、`core/consult.py` | 接单员（信息不足时列出待补充问题）→ 机务 / 电气 / 热控专家并行独立诊断 → 有分歧时交叉质询一轮 → 主持人（代码）按证据强度排序 → 安全审核员判断作业类型 → 调度员（代码）推荐检修人员 | 原因代码只能取本专业列表；证据须来自调用过的工具；反驳须带证据；安全措施清单由代码按规则表生成，可否决；见图 4 |
+| 会诊知识与人员 | `data/knowledge/consult_taxonomy.json`、`data/synthetic/case_library.json`、`roster.json` | 原因代码、作业类型与必需安全措施（自编简化规则）；400 条虚构历史案例；52 人虚构名单（专工、检修人员技能与班次、值班人员）与排班 | 安全规则未摘录标准原文，不是操作规程 |
 | token 用量 | `core/usage.py` | 每次调查记录模型服务返回的输入 / 输出 / 缓存命中 token | 只记实数，不估算 |
 | 微调数据与训练 | `core/finetune.py`、`scripts/export_finetune.py`、`scripts/train_lora.py` | 把人工审核过的记录导出为微调样本（工单理解、推送判断两类），LoRA / QLoRA 训练本地模型 | 默认排除评测题和规则模拟的审核；有模拟数据时拒绝训练；管线已就绪，尚未用真实数据训练 |
 | 串行团队（对照） | `core/agent_team.py` | openJiuwen HandoffTeam：理解 → 调查 → 复核 | 保留作对照；见图 3 |
@@ -76,6 +78,8 @@
 
 ![图 3 串行团队](../images/agent_team.png)
 
+![图 4 多专业会诊](../images/consult.png)
+
 - 三个 ReActAgent 通过 openJiuwen 注入的 `transfer_to_<id>` 工具交接；
 - 理解员不看评分，只读原文，给出实际设备、实际等级和应接收人；
 - 调查员在理解结果的基础上调查；复核员专门质疑，可退回一次；
@@ -121,6 +125,6 @@
 | 文本与学习 | jieba、scikit-learn（TF-IDF）、SciPy（SLSQP） | 标签提取、相似检索、权重拟合 |
 | 存储 | SQLite | 单文件数据库，演示与小规模部署 |
 | 前端 | Vue 3、Vite | 工作台界面 |
-| 测试 | unittest（75 个后端用例，含用本地假模型驱动 openJiuwen 的端到端测试）、Playwright | 回归与界面测试 |
+| 测试 | unittest（88 个后端用例，含用本地假模型驱动 openJiuwen 的端到端测试）、Playwright | 回归与界面测试 |
 | 微调（可选） | transformers、PEFT（LoRA / QLoRA） | 本地模型微调；单独的环境，需要 GPU |
 | 评测 | `scripts/eval_hard_cases.py`、`scripts/scale_test.py`、`scripts/make_blind_review.py`、`scripts/score_blind_review.py` | 困难工单评测、员工规模测试、专工盲评 |

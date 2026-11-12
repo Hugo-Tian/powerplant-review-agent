@@ -44,6 +44,8 @@
 | 员工规模扩展 | `demo_api.py`、`core/sqlite_store.py`、`core/inference.py`、`scripts/scale_test.py` | 修复批量评分随人数变慢（相似工单索引反复重建、每对多次数据库连接、重复文本提取）；规模测试脚本 |
 | 困难工单留出集 3、4 | `data/synthetic/hard_cases_holdout3.json`、`hard_cases_holdout4.json` | 分别在紧急程度智能体、最终组合规则之前编写并提交 |
 | 功能状态：失效 / 劣化 / 正常 | `core/llm.py`、`core/inference.py`、`core/agent_dispatch.py`、`data/synthetic/hard_cases_holdout5.json` | 参考 MaintIE 的状态分类；工单理解给出每个设备的功能状态（须引用原文），失效进入重点审核并转值班确认；留出集 5 在实现前提交 |
+| 多专业会诊与派工 | `core/agent_consult.py`、`core/consult.py`、`frontend-vue/src/components/ConsultPanel.vue`、`scripts/eval_consult.py` | 接单员、三专业专家、交叉质询、主持人排序、安全审核、派工；会诊记录板；A/B/C 对照实验 |
+| 热控岗位与扩展数据 | `core/policy.py`、`core/nlp.py`、`scripts/generate_plant_data.py`、`data/synthetic/hard_cases_holdout6.json` | 第四个岗位（热控专工）与热工测点设备代码；52 人名单与排班、400 条历史案例、2000 条大批量工单 |
 | 本地模型微调管线 | `core/finetune.py`、`scripts/export_finetune.py`、`scripts/train_lora.py` | 把人工审核记录导出为微调样本（工单理解提示词与线上一致，可直接替换模型），LoRA / QLoRA 训练脚本；默认排除评测题和模拟审核；尚未用真实数据训练 |
 | 补充文档 | `docs/competition/`、`docs/diagrams/`、`frontend-vue/render-docs.mjs` | 需求与场景、架构、落地方案、亮点、界面示意、参考文档；架构图与 PDF 生成脚本 |
 | 测试 | `tests/test_llm.py`、`tests/test_steps345.py`、`tests/test_agent.py`、`tests/test_agent_openjiuwen.py`、`tests/test_agent_team.py`、`tests/test_blind_review.py` 等 | 含用本地假模型服务驱动 openJiuwen ReActAgent 的端到端测试 |

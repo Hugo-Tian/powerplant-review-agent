@@ -273,7 +273,7 @@
         <div style="background:var(--amber-soft)"><span class="big">8</span> 条<br>转值班人员确认</div>
         <div style="background:#f6e1dd"><span class="big">0</span> 条<br>漏判（此前 1 条）</div>
       </div>
-      <div class="hint" style="margin-top:6px">疑似紧急误报 7 条。此前版本为 27 / 5 / 1。失效 / 劣化的用法在看过结果后调整过，不算独立检验。</div>
+      <div class="hint" style="margin-top:6px">疑似紧急误报 10 条。此前版本为 27 / 5 / 1。失效 / 劣化的用法和热控推送规则在看过结果后调整过，不算独立检验。加入热控岗位后，留出集 6（四个岗位）按岗位调查 44/48，规则 42/48。</div>
     </div>
     <div style="display:grid; gap:14px; align-content:start">
       <div class="card">
@@ -306,7 +306,7 @@
       <div class="card">
         <h3>评测怎么做的</h3>
         <ul>
-          <li>95 条单条难例 + 3 个班次</li>
+          <li>107 条难例、30 条会诊题、3 个班次</li>
           <li>每批留出题在相应改动前提交，git 时间为证</li>
           <li>失败的版本也报告，并据此改方案</li>
           <li>专工盲评表已就绪</li>
@@ -331,15 +331,17 @@
     <div class="cap"><h3>② 理解得准</h3><div class="now">现在：规则 + 通用大模型 + 部件知识库</div><ul>
       <li class="done">受约束的工单理解：词表白名单、原文校验、等级只升不降</li>
       <li class="done">部件知识库（70 部件、180 叫法）；功能失效 / 劣化判断</li>
+      <li class="done">机务 / 电气 / 热控三专业会诊，区分测点误报和设备真实故障</li>
       <li class="part">用专工审核记录微调厂内模型（导出与训练管线已就绪）</li>
       <li class="plan">设备知识图谱：部件 → 系统 → 岗位 → 历史故障 → 规程条款</li>
       <li class="plan">检索运行规程、事故预案、厂家手册，给出条款依据</li>
     </ul></div>
-    <div class="cap"><h3>③ 推得对、推得及时</h3><div class="now">现在：决定推给谁、是否紧急</div><ul>
+    <div class="cap"><h3>③ 推得对、推得及时</h3><div class="now">现在：推给谁、是否紧急、会诊与派工</div><ul>
       <li class="done">按岗位并行的多智能体，代码汇总漏推 / 多推</li>
       <li class="done">紧急程度智能体 + 值班人员确认；值班长跨工单分析</li>
+      <li class="done">安全措施清单（可否决）；按技能、班次、在手任务推荐检修人员</li>
       <li class="plan">推送分级：紧急电话 / 短信，一般进待办，参考进日报</li>
-      <li class="plan">按排班和当班状态路由，休假自动转给接替人员</li>
+      <li class="plan">推送按排班路由，休假自动转给接替人员</li>
       <li class="plan">无人响应时按时限自动升级</li>
     </ul></div>
     <div class="cap"><h3>④ 越用越好</h3><div class="now">现在：人工批准的学习建议</div><ul>
@@ -366,7 +368,8 @@
       <li>规则评分 + 受约束的大模型理解</li>
       <li>单智能体、按岗位多智能体、紧急程度、值班长</li>
       <li>值班确认、功能失效 / 劣化</li>
-      <li>95 条难例、五批留出集、48 人规模、成本实测</li>
+      <li>多专业会诊、安全措施、派工；热控岗位</li>
+      <li>107 条难例、六批留出集、30 条会诊题、成本实测</li>
       <li>微调导出与训练管线、专工盲评表</li></ul>
       <div class="gate"><b>数据</b>：全部为模拟工单</div></div>
     <div class="sarrow">→</div>
@@ -396,6 +399,41 @@
     <div class="h">评测</div><div>模拟审核规则；留出集先于改动提交</div><div>以专工判断为准，报告专工间一致程度</div><div>微调前后在新留出题上对比</div><div>线上指标 + 影子比对</div>
     <div class="h">部署</div><div>本机演示</div><div>管理信息大区只读部署</div><div>厂内模型替换公有云 API</div><div>集团私有云，多厂共用</div>
   </div>
+</section>
+
+<section class="fig" id="consult">
+  <div class="stages" style="grid-template-columns: 1fr 30px 1.35fr 30px 1fr 30px 1fr 30px 1fr;">
+    <div class="stage"><span class="st">ReActAgent</span><h3>① 接单员</h3><ul>
+      <li>规范化：设备、部件、现象、工况</li><li>信息不足 → 列出待补充的问题，不往下猜</li><li>判断难度、召集哪些专业</li></ul></div>
+    <div class="sarrow">→</div>
+    <div class="stage now"><span class="st">并行 · 互不可见</span><h3>② 专业专家</h3><ul>
+      <li><b>机务</b>：转动机械、阀门、管道</li><li><b>电气</b>：电机、开关、电源、保护</li><li><b>热控</b>：测点、卡件、执行机构，判断是否测点误报</li>
+      <li>原因代码只能取本专业列表；每个假设附证据，否则按推测处理</li></ul></div>
+    <div class="sarrow">→</div>
+    <div class="stage"><span class="st">有分歧时 · 最多一轮</span><h3>③ 交叉质询</h3><ul>
+      <li>看记录板上的其他假设</li><li>支持或反驳必须带证据</li><li>只表态不计入</li></ul></div>
+    <div class="sarrow">→</div>
+    <div class="stage"><span class="st">代码</span><h3>④ 主持人</h3><ul>
+      <li>按证据强度排序原因</li><li>案例支持、独立一致加分；有证据的反驳减分</li><li>不收敛 → 输出现场检查项</li></ul></div>
+    <div class="sarrow">→</div>
+    <div class="stage"><span class="st">ReActAgent + 代码</span><h3>⑤ 安全审核 · ⑥ 派工</h3><ul>
+      <li>判断作业类型，代码按规则表生成安全措施清单；可否决</li><li>按技能、等级、当班、在手任务推荐检修人员</li><li>最终由值长确认</li></ul></div>
+  </div>
+  <div class="loopbar">全部只读；证据必须来自本次调用过的工具；会诊记录板完整留档，可回放；简单缺陷只召集一个专业、跳过质询</div>
+  <div class="res" style="grid-template-columns: 1.4fr 1fr; margin-top: 14px;">
+    <div class="card"><h3>对照实验：30 条模拟会诊题（实现前提交）</h3>
+      <div class="hint">25 条信息充足（11 条跨专业），5 条信息不足；原因命中含可接受的原因</div>
+      <table class="t">
+        <tr><th>配置</th><th>信息不足识别</th><th>责任专业</th><th>原因首位</th><th>安全措施全列出</th><th>每条成本</th></tr>
+        <tr><td>A 单智能体</td><td>5/5</td><td>25/25</td><td>24/25</td><td>25/25</td><td>0.008 元 · 11 秒</td></tr><tr><td>B 多专家，不质询</td><td>5/5</td><td>22/25</td><td>24/25</td><td>25/25</td><td>0.015 元 · 18 秒</td></tr><tr><td>C 完整会诊</td><td>5/5</td><td>24/25</td><td>24/25</td><td>25/25</td><td>0.019 元 · 21 秒</td></tr>
+      </table></div>
+    <div class="card"><h3>如实说明</h3><ul>
+      <li>这套题上单智能体已接近满分，多智能体没有提高准确率，成本约 2–2.5 倍</li>
+      <li>交叉质询有作用：责任专业 B → C 提高；质询触发 12 次</li>
+      <li>多智能体的价值在于分工、可审计、各专业意见留痕</li>
+      <li>安全措施参考答案与系统用同一张简化规则表，主要检验作业类型判断</li></ul></div>
+  </div>
+  <div class="note">全部为模拟工单，题目由作者编写、作者知道系统设计；不代表真实电厂效果。安全措施为本项目自编的简化规则，不是操作规程。</div>
 </section>
 
 </body>

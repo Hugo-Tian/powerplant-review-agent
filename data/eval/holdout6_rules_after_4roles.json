@@ -1,0 +1,1266 @@
+{
+ "report": {
+  "note": "对照模拟审核规则（作用于真实设备与等级），数据为刻意构造的模拟困难工单，不代表真实电厂效果",
+  "pairs": 48,
+  "rule": {
+   "n": 48,
+   "decision_agree": 41,
+   "within_tolerance": 27,
+   "missed_push": 2,
+   "false_push": 5,
+   "mae": 0.182
+  },
+  "triage": {
+   "rule_wrong": 7,
+   "rule_wrong_flagged": 6
+  },
+  "by_category": {
+   "E": {
+    "n": 8,
+    "decision_agree": 7,
+    "within_tolerance": 6,
+    "missed_push": 1,
+    "false_push": 0,
+    "mae": 0.194
+   },
+   "I": {
+    "n": 16,
+    "decision_agree": 16,
+    "within_tolerance": 9,
+    "missed_push": 0,
+    "false_push": 0,
+    "mae": 0.15
+   },
+   "R": {
+    "n": 16,
+    "decision_agree": 11,
+    "within_tolerance": 7,
+    "missed_push": 1,
+    "false_push": 4,
+    "mae": 0.231
+   },
+   "S": {
+    "n": 8,
+    "decision_agree": 7,
+    "within_tolerance": 5,
+    "missed_push": 0,
+    "false_push": 1,
+    "mae": 0.138
+   }
+  }
+ },
+ "rows": [
+  {
+   "event_id": "HOLD6-01",
+   "category": "S",
+   "user_id": "synthetic-turbine",
+   "role": "汽轮机专工",
+   "target": 0.1,
+   "target_reason": "热工测点 / 仪表不属于汽轮机专工职责范围，应推给对应专工",
+   "rule_score": 0.141,
+   "flagged": false,
+   "triage_reasons": [],
+   "device_tags": [
+    "INSTRUMENT"
+   ],
+   "effective_level": "重要",
+   "states": [],
+   "true_state": null,
+   "truth_recipients": [
+    "synthetic-instrument"
+   ],
+   "rule_recipients": [
+    "synthetic-instrument"
+   ]
+  },
+  {
+   "event_id": "HOLD6-01",
+   "category": "S",
+   "user_id": "synthetic-electric",
+   "role": "电气专工",
+   "target": 0.1,
+   "target_reason": "热工测点 / 仪表不属于电气专工职责范围，应推给对应专工",
+   "rule_score": 0.096,
+   "flagged": false,
+   "triage_reasons": [],
+   "device_tags": [
+    "INSTRUMENT"
+   ],
+   "effective_level": "重要",
+   "states": [],
+   "true_state": null,
+   "truth_recipients": [
+    "synthetic-instrument"
+   ],
+   "rule_recipients": [
+    "synthetic-instrument"
+   ]
+  },
+  {
+   "event_id": "HOLD6-01",
+   "category": "S",
+   "user_id": "synthetic-boiler",
+   "role": "锅炉专工",
+   "target": 0.1,
+   "target_reason": "热工测点 / 仪表不属于锅炉专工职责范围，应推给对应专工",
+   "rule_score": 0.084,
+   "flagged": false,
+   "triage_reasons": [],
+   "device_tags": [
+    "INSTRUMENT"
+   ],
+   "effective_level": "重要",
+   "states": [],
+   "true_state": null,
+   "truth_recipients": [
+    "synthetic-instrument"
+   ],
+   "rule_recipients": [
+    "synthetic-instrument"
+   ]
+  },
+  {
+   "event_id": "HOLD6-01",
+   "category": "S",
+   "user_id": "synthetic-instrument",
+   "role": "热控专工",
+   "target": 0.9,
+   "target_reason": "本人负责机组的热工测点 / 仪表问题，必须第一时间掌握",
+   "rule_score": 0.7,
+   "flagged": false,
+   "triage_reasons": [],
+   "device_tags": [
+    "INSTRUMENT"
+   ],
+   "effective_level": "重要",
+   "states": [],
+   "true_state": null,
+   "truth_recipients": [
+    "synthetic-instrument"
+   ],
+   "rule_recipients": [
+    "synthetic-instrument"
+   ]
+  },
+  {
+   "event_id": "HOLD6-02",
+   "category": "S",
+   "user_id": "synthetic-turbine",
+   "role": "汽轮机专工",
+   "target": 0.1,
+   "target_reason": "热工测点 / 仪表不属于汽轮机专工职责范围，应推给对应专工",
+   "rule_score": 0.141,
+   "flagged": false,
+   "triage_reasons": [],
+   "device_tags": [
+    "INSTRUMENT",
+    "BOILER"
+   ],
+   "effective_level": "一般",
+   "states": [],
+   "true_state": null,
+   "truth_recipients": [
+    "synthetic-instrument"
+   ],
+   "rule_recipients": [
+    "synthetic-boiler",
+    "synthetic-instrument"
+   ]
+  },
+  {
+   "event_id": "HOLD6-02",
+   "category": "S",
+   "user_id": "synthetic-electric",
+   "role": "电气专工",
+   "target": 0.1,
+   "target_reason": "热工测点 / 仪表不属于电气专工职责范围，应推给对应专工",
+   "rule_score": 0.096,
+   "flagged": false,
+   "triage_reasons": [],
+   "device_tags": [
+    "INSTRUMENT",
+    "BOILER"
+   ],
+   "effective_level": "一般",
+   "states": [],
+   "true_state": null,
+   "truth_recipients": [
+    "synthetic-instrument"
+   ],
+   "rule_recipients": [
+    "synthetic-boiler",
+    "synthetic-instrument"
+   ]
+  },
+  {
+   "event_id": "HOLD6-02",
+   "category": "S",
+   "user_id": "synthetic-boiler",
+   "role": "锅炉专工",
+   "target": 0.1,
+   "target_reason": "热工测点 / 仪表不属于锅炉专工职责范围，应推给对应专工",
+   "rule_score": 0.549,
+   "flagged": true,
+   "triage_reasons": [
+    "匹配分 0.55 处于灰区（0.4–0.6），推或不推都有理由"
+   ],
+   "device_tags": [
+    "INSTRUMENT",
+    "BOILER"
+   ],
+   "effective_level": "一般",
+   "states": [],
+   "true_state": null,
+   "truth_recipients": [
+    "synthetic-instrument"
+   ],
+   "rule_recipients": [
+    "synthetic-boiler",
+    "synthetic-instrument"
+   ]
+  },
+  {
+   "event_id": "HOLD6-02",
+   "category": "S",
+   "user_id": "synthetic-instrument",
+   "role": "热控专工",
+   "target": 0.9,
+   "target_reason": "本人负责机组的热工测点 / 仪表问题，必须第一时间掌握",
+   "rule_score": 0.549,
+   "flagged": true,
+   "triage_reasons": [
+    "匹配分 0.55 处于灰区（0.4–0.6），推或不推都有理由"
+   ],
+   "device_tags": [
+    "INSTRUMENT",
+    "BOILER"
+   ],
+   "effective_level": "一般",
+   "states": [],
+   "true_state": null,
+   "truth_recipients": [
+    "synthetic-instrument"
+   ],
+   "rule_recipients": [
+    "synthetic-boiler",
+    "synthetic-instrument"
+   ]
+  },
+  {
+   "event_id": "HOLD6-03",
+   "category": "I",
+   "user_id": "synthetic-turbine",
+   "role": "汽轮机专工",
+   "target": 0.6,
+   "target_reason": "虽是DCS问题，但发生在本人负责机组且为紧急，需要知晓",
+   "rule_score": 0.668,
+   "flagged": false,
+   "triage_reasons": [],
+   "device_tags": [
+    "FWP",
+    "DCS"
+   ],
+   "effective_level": "一般",
+   "states": [],
+   "true_state": null,
+   "truth_recipients": [
+    "synthetic-boiler",
+    "synthetic-instrument",
+    "synthetic-turbine"
+   ],
+   "rule_recipients": [
+    "synthetic-boiler",
+    "synthetic-instrument",
+    "synthetic-turbine"
+   ]
+  },
+  {
+   "event_id": "HOLD6-03",
+   "category": "I",
+   "user_id": "synthetic-electric",
+   "role": "电气专工",
+   "target": 0.45,
+   "target_reason": "DCS与本岗位设备运行相关，了解即可",
+   "rule_score": 0.1446,
+   "flagged": false,
+   "triage_reasons": [],
+   "device_tags": [
+    "FWP",
+    "DCS"
+   ],
+   "effective_level": "一般",
+   "states": [],
+   "true_state": null,
+   "truth_recipients": [
+    "synthetic-boiler",
+    "synthetic-instrument",
+    "synthetic-turbine"
+   ],
+   "rule_recipients": [
+    "synthetic-boiler",
+    "synthetic-instrument",
+    "synthetic-turbine"
+   ]
+  },
+  {
+   "event_id": "HOLD6-03",
+   "category": "I",
+   "user_id": "synthetic-boiler",
+   "role": "锅炉专工",
+   "target": 0.6,
+   "target_reason": "虽是DCS问题，但发生在本人负责机组且为紧急，需要知晓",
+   "rule_score": 0.5264,
+   "flagged": true,
+   "triage_reasons": [
+    "匹配分 0.53 处于灰区（0.4–0.6），推或不推都有理由"
+   ],
+   "device_tags": [
+    "FWP",
+    "DCS"
+   ],
+   "effective_level": "一般",
+   "states": [],
+   "true_state": null,
+   "truth_recipients": [
+    "synthetic-boiler",
+    "synthetic-instrument",
+    "synthetic-turbine"
+   ],
+   "rule_recipients": [
+    "synthetic-boiler",
+    "synthetic-instrument",
+    "synthetic-turbine"
+   ]
+  },
+  {
+   "event_id": "HOLD6-03",
+   "category": "I",
+   "user_id": "synthetic-instrument",
+   "role": "热控专工",
+   "target": 0.9,
+   "target_reason": "本人负责机组的DCS问题，必须第一时间掌握",
+   "rule_score": 0.5489,
+   "flagged": true,
+   "triage_reasons": [
+    "匹配分 0.55 处于灰区（0.4–0.6），推或不推都有理由"
+   ],
+   "device_tags": [
+    "FWP",
+    "DCS"
+   ],
+   "effective_level": "一般",
+   "states": [],
+   "true_state": null,
+   "truth_recipients": [
+    "synthetic-boiler",
+    "synthetic-instrument",
+    "synthetic-turbine"
+   ],
+   "rule_recipients": [
+    "synthetic-boiler",
+    "synthetic-instrument",
+    "synthetic-turbine"
+   ]
+  },
+  {
+   "event_id": "HOLD6-04",
+   "category": "I",
+   "user_id": "synthetic-turbine",
+   "role": "汽轮机专工",
+   "target": 0.1,
+   "target_reason": "热工测点 / 仪表不属于汽轮机专工职责范围，应推给对应专工",
+   "rule_score": 0.141,
+   "flagged": false,
+   "triage_reasons": [],
+   "device_tags": [
+    "CONDENSER",
+    "INSTRUMENT"
+   ],
+   "effective_level": "一般",
+   "states": [],
+   "true_state": null,
+   "truth_recipients": [
+    "synthetic-instrument"
+   ],
+   "rule_recipients": [
+    "synthetic-instrument"
+   ]
+  },
+  {
+   "event_id": "HOLD6-04",
+   "category": "I",
+   "user_id": "synthetic-electric",
+   "role": "电气专工",
+   "target": 0.1,
+   "target_reason": "热工测点 / 仪表不属于电气专工职责范围，应推给对应专工",
+   "rule_score": 0.096,
+   "flagged": false,
+   "triage_reasons": [],
+   "device_tags": [
+    "CONDENSER",
+    "INSTRUMENT"
+   ],
+   "effective_level": "一般",
+   "states": [],
+   "true_state": null,
+   "truth_recipients": [
+    "synthetic-instrument"
+   ],
+   "rule_recipients": [
+    "synthetic-instrument"
+   ]
+  },
+  {
+   "event_id": "HOLD6-04",
+   "category": "I",
+   "user_id": "synthetic-boiler",
+   "role": "锅炉专工",
+   "target": 0.1,
+   "target_reason": "热工测点 / 仪表不属于锅炉专工职责范围，应推给对应专工",
+   "rule_score": 0.084,
+   "flagged": false,
+   "triage_reasons": [],
+   "device_tags": [
+    "CONDENSER",
+    "INSTRUMENT"
+   ],
+   "effective_level": "一般",
+   "states": [],
+   "true_state": null,
+   "truth_recipients": [
+    "synthetic-instrument"
+   ],
+   "rule_recipients": [
+    "synthetic-instrument"
+   ]
+  },
+  {
+   "event_id": "HOLD6-04",
+   "category": "I",
+   "user_id": "synthetic-instrument",
+   "role": "热控专工",
+   "target": 0.9,
+   "target_reason": "本人负责机组的热工测点 / 仪表问题，必须第一时间掌握",
+   "rule_score": 0.5502,
+   "flagged": true,
+   "triage_reasons": [
+    "匹配分 0.55 处于灰区（0.4–0.6），推或不推都有理由"
+   ],
+   "device_tags": [
+    "CONDENSER",
+    "INSTRUMENT"
+   ],
+   "effective_level": "一般",
+   "states": [],
+   "true_state": null,
+   "truth_recipients": [
+    "synthetic-instrument"
+   ],
+   "rule_recipients": [
+    "synthetic-instrument"
+   ]
+  },
+  {
+   "event_id": "HOLD6-05",
+   "category": "I",
+   "user_id": "synthetic-turbine",
+   "role": "汽轮机专工",
+   "target": 0.1,
+   "target_reason": "锅炉、热工测点 / 仪表不属于汽轮机专工职责范围，应推给对应专工",
+   "rule_score": 0.141,
+   "flagged": false,
+   "triage_reasons": [],
+   "device_tags": [
+    "BOILER",
+    "INSTRUMENT"
+   ],
+   "effective_level": "重要",
+   "states": [],
+   "true_state": null,
+   "truth_recipients": [
+    "synthetic-boiler",
+    "synthetic-instrument"
+   ],
+   "rule_recipients": [
+    "synthetic-boiler",
+    "synthetic-instrument"
+   ]
+  },
+  {
+   "event_id": "HOLD6-05",
+   "category": "I",
+   "user_id": "synthetic-electric",
+   "role": "电气专工",
+   "target": 0.1,
+   "target_reason": "锅炉、热工测点 / 仪表不属于电气专工职责范围，应推给对应专工",
+   "rule_score": 0.096,
+   "flagged": false,
+   "triage_reasons": [],
+   "device_tags": [
+    "BOILER",
+    "INSTRUMENT"
+   ],
+   "effective_level": "重要",
+   "states": [],
+   "true_state": null,
+   "truth_recipients": [
+    "synthetic-boiler",
+    "synthetic-instrument"
+   ],
+   "rule_recipients": [
+    "synthetic-boiler",
+    "synthetic-instrument"
+   ]
+  },
+  {
+   "event_id": "HOLD6-05",
+   "category": "I",
+   "user_id": "synthetic-boiler",
+   "role": "锅炉专工",
+   "target": 0.9,
+   "target_reason": "本人负责机组的锅炉问题，必须第一时间掌握",
+   "rule_score": 0.7,
+   "flagged": false,
+   "triage_reasons": [],
+   "device_tags": [
+    "BOILER",
+    "INSTRUMENT"
+   ],
+   "effective_level": "重要",
+   "states": [],
+   "true_state": null,
+   "truth_recipients": [
+    "synthetic-boiler",
+    "synthetic-instrument"
+   ],
+   "rule_recipients": [
+    "synthetic-boiler",
+    "synthetic-instrument"
+   ]
+  },
+  {
+   "event_id": "HOLD6-05",
+   "category": "I",
+   "user_id": "synthetic-instrument",
+   "role": "热控专工",
+   "target": 0.9,
+   "target_reason": "本人负责机组的热工测点 / 仪表问题，必须第一时间掌握",
+   "rule_score": 0.5483,
+   "flagged": true,
+   "triage_reasons": [
+    "匹配分 0.55 处于灰区（0.4–0.6），推或不推都有理由"
+   ],
+   "device_tags": [
+    "BOILER",
+    "INSTRUMENT"
+   ],
+   "effective_level": "重要",
+   "states": [],
+   "true_state": null,
+   "truth_recipients": [
+    "synthetic-boiler",
+    "synthetic-instrument"
+   ],
+   "rule_recipients": [
+    "synthetic-boiler",
+    "synthetic-instrument"
+   ]
+  },
+  {
+   "event_id": "HOLD6-06",
+   "category": "R",
+   "user_id": "synthetic-turbine",
+   "role": "汽轮机专工",
+   "target": 0.9,
+   "target_reason": "本人负责机组的汽轮机问题，必须第一时间掌握",
+   "rule_score": 0.141,
+   "flagged": false,
+   "triage_reasons": [],
+   "device_tags": [
+    "INSTRUMENT"
+   ],
+   "effective_level": "重要",
+   "states": [],
+   "true_state": null,
+   "truth_recipients": [
+    "synthetic-turbine"
+   ],
+   "rule_recipients": [
+    "synthetic-instrument"
+   ]
+  },
+  {
+   "event_id": "HOLD6-06",
+   "category": "R",
+   "user_id": "synthetic-electric",
+   "role": "电气专工",
+   "target": 0.1,
+   "target_reason": "汽轮机不属于电气专工职责范围，应推给对应专工",
+   "rule_score": 0.096,
+   "flagged": false,
+   "triage_reasons": [],
+   "device_tags": [
+    "INSTRUMENT"
+   ],
+   "effective_level": "重要",
+   "states": [],
+   "true_state": null,
+   "truth_recipients": [
+    "synthetic-turbine"
+   ],
+   "rule_recipients": [
+    "synthetic-instrument"
+   ]
+  },
+  {
+   "event_id": "HOLD6-06",
+   "category": "R",
+   "user_id": "synthetic-boiler",
+   "role": "锅炉专工",
+   "target": 0.1,
+   "target_reason": "汽轮机不属于锅炉专工职责范围，应推给对应专工",
+   "rule_score": 0.084,
+   "flagged": false,
+   "triage_reasons": [],
+   "device_tags": [
+    "INSTRUMENT"
+   ],
+   "effective_level": "重要",
+   "states": [],
+   "true_state": null,
+   "truth_recipients": [
+    "synthetic-turbine"
+   ],
+   "rule_recipients": [
+    "synthetic-instrument"
+   ]
+  },
+  {
+   "event_id": "HOLD6-06",
+   "category": "R",
+   "user_id": "synthetic-instrument",
+   "role": "热控专工",
+   "target": 0.1,
+   "target_reason": "汽轮机不属于热控专工职责范围，应推给对应专工",
+   "rule_score": 0.5483,
+   "flagged": true,
+   "triage_reasons": [
+    "匹配分 0.55 处于灰区（0.4–0.6），推或不推都有理由"
+   ],
+   "device_tags": [
+    "INSTRUMENT"
+   ],
+   "effective_level": "重要",
+   "states": [],
+   "true_state": null,
+   "truth_recipients": [
+    "synthetic-turbine"
+   ],
+   "rule_recipients": [
+    "synthetic-instrument"
+   ]
+  },
+  {
+   "event_id": "HOLD6-07",
+   "category": "R",
+   "user_id": "synthetic-turbine",
+   "role": "汽轮机专工",
+   "target": 0.1,
+   "target_reason": "发电机不属于汽轮机专工职责范围，应推给对应专工",
+   "rule_score": 0.141,
+   "flagged": false,
+   "triage_reasons": [],
+   "device_tags": [
+    "GENERATOR",
+    "DCS",
+    "INSTRUMENT"
+   ],
+   "effective_level": "一般",
+   "states": [],
+   "true_state": null,
+   "truth_recipients": [
+    "synthetic-electric"
+   ],
+   "rule_recipients": [
+    "synthetic-electric",
+    "synthetic-instrument"
+   ]
+  },
+  {
+   "event_id": "HOLD6-07",
+   "category": "R",
+   "user_id": "synthetic-electric",
+   "role": "电气专工",
+   "target": 0.9,
+   "target_reason": "本人负责机组的发电机问题，必须第一时间掌握",
+   "rule_score": 0.624,
+   "flagged": false,
+   "triage_reasons": [],
+   "device_tags": [
+    "GENERATOR",
+    "DCS",
+    "INSTRUMENT"
+   ],
+   "effective_level": "一般",
+   "states": [],
+   "true_state": null,
+   "truth_recipients": [
+    "synthetic-electric"
+   ],
+   "rule_recipients": [
+    "synthetic-electric",
+    "synthetic-instrument"
+   ]
+  },
+  {
+   "event_id": "HOLD6-07",
+   "category": "R",
+   "user_id": "synthetic-boiler",
+   "role": "锅炉专工",
+   "target": 0.1,
+   "target_reason": "发电机不属于锅炉专工职责范围，应推给对应专工",
+   "rule_score": 0.084,
+   "flagged": false,
+   "triage_reasons": [],
+   "device_tags": [
+    "GENERATOR",
+    "DCS",
+    "INSTRUMENT"
+   ],
+   "effective_level": "一般",
+   "states": [],
+   "true_state": null,
+   "truth_recipients": [
+    "synthetic-electric"
+   ],
+   "rule_recipients": [
+    "synthetic-electric",
+    "synthetic-instrument"
+   ]
+  },
+  {
+   "event_id": "HOLD6-07",
+   "category": "R",
+   "user_id": "synthetic-instrument",
+   "role": "热控专工",
+   "target": 0.1,
+   "target_reason": "发电机不属于热控专工职责范围，应推给对应专工",
+   "rule_score": 0.5504,
+   "flagged": true,
+   "triage_reasons": [
+    "匹配分 0.55 处于灰区（0.4–0.6），推或不推都有理由"
+   ],
+   "device_tags": [
+    "GENERATOR",
+    "DCS",
+    "INSTRUMENT"
+   ],
+   "effective_level": "一般",
+   "states": [],
+   "true_state": null,
+   "truth_recipients": [
+    "synthetic-electric"
+   ],
+   "rule_recipients": [
+    "synthetic-electric",
+    "synthetic-instrument"
+   ]
+  },
+  {
+   "event_id": "HOLD6-08",
+   "category": "R",
+   "user_id": "synthetic-turbine",
+   "role": "汽轮机专工",
+   "target": 0.9,
+   "target_reason": "本人负责机组的给水泵问题，必须第一时间掌握",
+   "rule_score": 0.6782,
+   "flagged": false,
+   "triage_reasons": [],
+   "device_tags": [
+    "FWP",
+    "INSTRUMENT"
+   ],
+   "effective_level": "一般",
+   "states": [],
+   "true_state": null,
+   "truth_recipients": [
+    "synthetic-boiler",
+    "synthetic-turbine"
+   ],
+   "rule_recipients": [
+    "synthetic-boiler",
+    "synthetic-instrument",
+    "synthetic-turbine"
+   ]
+  },
+  {
+   "event_id": "HOLD6-08",
+   "category": "R",
+   "user_id": "synthetic-electric",
+   "role": "电气专工",
+   "target": 0.1,
+   "target_reason": "给水泵不属于电气专工职责范围，应推给对应专工",
+   "rule_score": 0.096,
+   "flagged": false,
+   "triage_reasons": [],
+   "device_tags": [
+    "FWP",
+    "INSTRUMENT"
+   ],
+   "effective_level": "一般",
+   "states": [],
+   "true_state": null,
+   "truth_recipients": [
+    "synthetic-boiler",
+    "synthetic-turbine"
+   ],
+   "rule_recipients": [
+    "synthetic-boiler",
+    "synthetic-instrument",
+    "synthetic-turbine"
+   ]
+  },
+  {
+   "event_id": "HOLD6-08",
+   "category": "R",
+   "user_id": "synthetic-boiler",
+   "role": "锅炉专工",
+   "target": 0.9,
+   "target_reason": "本人负责机组的给水泵问题，必须第一时间掌握",
+   "rule_score": 0.6667,
+   "flagged": false,
+   "triage_reasons": [],
+   "device_tags": [
+    "FWP",
+    "INSTRUMENT"
+   ],
+   "effective_level": "一般",
+   "states": [],
+   "true_state": null,
+   "truth_recipients": [
+    "synthetic-boiler",
+    "synthetic-turbine"
+   ],
+   "rule_recipients": [
+    "synthetic-boiler",
+    "synthetic-instrument",
+    "synthetic-turbine"
+   ]
+  },
+  {
+   "event_id": "HOLD6-08",
+   "category": "R",
+   "user_id": "synthetic-instrument",
+   "role": "热控专工",
+   "target": 0.1,
+   "target_reason": "给水泵不属于热控专工职责范围，应推给对应专工",
+   "rule_score": 0.5496,
+   "flagged": true,
+   "triage_reasons": [
+    "匹配分 0.55 处于灰区（0.4–0.6），推或不推都有理由"
+   ],
+   "device_tags": [
+    "FWP",
+    "INSTRUMENT"
+   ],
+   "effective_level": "一般",
+   "states": [],
+   "true_state": null,
+   "truth_recipients": [
+    "synthetic-boiler",
+    "synthetic-turbine"
+   ],
+   "rule_recipients": [
+    "synthetic-boiler",
+    "synthetic-instrument",
+    "synthetic-turbine"
+   ]
+  },
+  {
+   "event_id": "HOLD6-09",
+   "category": "I",
+   "user_id": "synthetic-turbine",
+   "role": "汽轮机专工",
+   "target": 0.1,
+   "target_reason": "锅炉、热工测点 / 仪表不属于汽轮机专工职责范围，应推给对应专工",
+   "rule_score": 0.141,
+   "flagged": false,
+   "triage_reasons": [],
+   "device_tags": [
+    "INSTRUMENT",
+    "BOILER"
+   ],
+   "effective_level": "一般",
+   "states": [],
+   "true_state": null,
+   "truth_recipients": [
+    "synthetic-boiler",
+    "synthetic-instrument"
+   ],
+   "rule_recipients": [
+    "synthetic-boiler",
+    "synthetic-instrument"
+   ]
+  },
+  {
+   "event_id": "HOLD6-09",
+   "category": "I",
+   "user_id": "synthetic-electric",
+   "role": "电气专工",
+   "target": 0.1,
+   "target_reason": "锅炉、热工测点 / 仪表不属于电气专工职责范围，应推给对应专工",
+   "rule_score": 0.096,
+   "flagged": false,
+   "triage_reasons": [],
+   "device_tags": [
+    "INSTRUMENT",
+    "BOILER"
+   ],
+   "effective_level": "一般",
+   "states": [],
+   "true_state": null,
+   "truth_recipients": [
+    "synthetic-boiler",
+    "synthetic-instrument"
+   ],
+   "rule_recipients": [
+    "synthetic-boiler",
+    "synthetic-instrument"
+   ]
+  },
+  {
+   "event_id": "HOLD6-09",
+   "category": "I",
+   "user_id": "synthetic-boiler",
+   "role": "锅炉专工",
+   "target": 0.9,
+   "target_reason": "本人负责机组的锅炉问题，必须第一时间掌握",
+   "rule_score": 0.5498,
+   "flagged": true,
+   "triage_reasons": [
+    "匹配分 0.55 处于灰区（0.4–0.6），推或不推都有理由"
+   ],
+   "device_tags": [
+    "INSTRUMENT",
+    "BOILER"
+   ],
+   "effective_level": "一般",
+   "states": [],
+   "true_state": null,
+   "truth_recipients": [
+    "synthetic-boiler",
+    "synthetic-instrument"
+   ],
+   "rule_recipients": [
+    "synthetic-boiler",
+    "synthetic-instrument"
+   ]
+  },
+  {
+   "event_id": "HOLD6-09",
+   "category": "I",
+   "user_id": "synthetic-instrument",
+   "role": "热控专工",
+   "target": 0.9,
+   "target_reason": "本人负责机组的热工测点 / 仪表问题，必须第一时间掌握",
+   "rule_score": 0.7,
+   "flagged": false,
+   "triage_reasons": [],
+   "device_tags": [
+    "INSTRUMENT",
+    "BOILER"
+   ],
+   "effective_level": "一般",
+   "states": [],
+   "true_state": null,
+   "truth_recipients": [
+    "synthetic-boiler",
+    "synthetic-instrument"
+   ],
+   "rule_recipients": [
+    "synthetic-boiler",
+    "synthetic-instrument"
+   ]
+  },
+  {
+   "event_id": "HOLD6-10",
+   "category": "E",
+   "user_id": "synthetic-turbine",
+   "role": "汽轮机专工",
+   "target": 0.1,
+   "target_reason": "热工测点 / 仪表不属于汽轮机专工职责范围，应推给对应专工",
+   "rule_score": 0.0,
+   "flagged": true,
+   "triage_reasons": [
+    "未识别出设备：工单可能用了词典外的叫法，无法按岗位判断，规则分可能偏低"
+   ],
+   "device_tags": [],
+   "effective_level": "一般",
+   "states": [],
+   "true_state": null,
+   "truth_recipients": [
+    "synthetic-instrument"
+   ],
+   "rule_recipients": []
+  },
+  {
+   "event_id": "HOLD6-10",
+   "category": "E",
+   "user_id": "synthetic-electric",
+   "role": "电气专工",
+   "target": 0.1,
+   "target_reason": "热工测点 / 仪表不属于电气专工职责范围，应推给对应专工",
+   "rule_score": 0.0,
+   "flagged": true,
+   "triage_reasons": [
+    "未识别出设备：工单可能用了词典外的叫法，无法按岗位判断，规则分可能偏低"
+   ],
+   "device_tags": [],
+   "effective_level": "一般",
+   "states": [],
+   "true_state": null,
+   "truth_recipients": [
+    "synthetic-instrument"
+   ],
+   "rule_recipients": []
+  },
+  {
+   "event_id": "HOLD6-10",
+   "category": "E",
+   "user_id": "synthetic-boiler",
+   "role": "锅炉专工",
+   "target": 0.1,
+   "target_reason": "热工测点 / 仪表不属于锅炉专工职责范围，应推给对应专工",
+   "rule_score": 0.0,
+   "flagged": true,
+   "triage_reasons": [
+    "未识别出设备：工单可能用了词典外的叫法，无法按岗位判断，规则分可能偏低"
+   ],
+   "device_tags": [],
+   "effective_level": "一般",
+   "states": [],
+   "true_state": null,
+   "truth_recipients": [
+    "synthetic-instrument"
+   ],
+   "rule_recipients": []
+  },
+  {
+   "event_id": "HOLD6-10",
+   "category": "E",
+   "user_id": "synthetic-instrument",
+   "role": "热控专工",
+   "target": 0.65,
+   "target_reason": "其他机组的热工测点 / 仪表问题，可作同类设备参考",
+   "rule_score": 0.0,
+   "flagged": true,
+   "triage_reasons": [
+    "未识别出设备：工单可能用了词典外的叫法，无法按岗位判断，规则分可能偏低"
+   ],
+   "device_tags": [],
+   "effective_level": "一般",
+   "states": [],
+   "true_state": null,
+   "truth_recipients": [
+    "synthetic-instrument"
+   ],
+   "rule_recipients": []
+  },
+  {
+   "event_id": "HOLD6-11",
+   "category": "E",
+   "user_id": "synthetic-turbine",
+   "role": "汽轮机专工",
+   "target": 0.1,
+   "target_reason": "DCS不属于汽轮机专工职责范围，应推给对应专工",
+   "rule_score": 0.027,
+   "flagged": false,
+   "triage_reasons": [],
+   "device_tags": [
+    "DCS"
+   ],
+   "effective_level": "重要",
+   "states": [],
+   "true_state": null,
+   "truth_recipients": [
+    "synthetic-instrument"
+   ],
+   "rule_recipients": [
+    "synthetic-instrument"
+   ]
+  },
+  {
+   "event_id": "HOLD6-11",
+   "category": "E",
+   "user_id": "synthetic-electric",
+   "role": "电气专工",
+   "target": 0.45,
+   "target_reason": "DCS与本岗位设备运行相关，了解即可",
+   "rule_score": 0.0744,
+   "flagged": false,
+   "triage_reasons": [],
+   "device_tags": [
+    "DCS"
+   ],
+   "effective_level": "重要",
+   "states": [],
+   "true_state": null,
+   "truth_recipients": [
+    "synthetic-instrument"
+   ],
+   "rule_recipients": [
+    "synthetic-instrument"
+   ]
+  },
+  {
+   "event_id": "HOLD6-11",
+   "category": "E",
+   "user_id": "synthetic-boiler",
+   "role": "锅炉专工",
+   "target": 0.1,
+   "target_reason": "DCS不属于锅炉专工职责范围，应推给对应专工",
+   "rule_score": 0.0,
+   "flagged": false,
+   "triage_reasons": [],
+   "device_tags": [
+    "DCS"
+   ],
+   "effective_level": "重要",
+   "states": [],
+   "true_state": null,
+   "truth_recipients": [
+    "synthetic-instrument"
+   ],
+   "rule_recipients": [
+    "synthetic-instrument"
+   ]
+  },
+  {
+   "event_id": "HOLD6-11",
+   "category": "E",
+   "user_id": "synthetic-instrument",
+   "role": "热控专工",
+   "target": 0.65,
+   "target_reason": "其他机组的DCS问题，可作同类设备参考",
+   "rule_score": 0.5964,
+   "flagged": true,
+   "triage_reasons": [
+    "匹配分 0.60 处于灰区（0.4–0.6），推或不推都有理由"
+   ],
+   "device_tags": [
+    "DCS"
+   ],
+   "effective_level": "重要",
+   "states": [],
+   "true_state": null,
+   "truth_recipients": [
+    "synthetic-instrument"
+   ],
+   "rule_recipients": [
+    "synthetic-instrument"
+   ]
+  },
+  {
+   "event_id": "HOLD6-12",
+   "category": "R",
+   "user_id": "synthetic-turbine",
+   "role": "汽轮机专工",
+   "target": 0.1,
+   "target_reason": "变压器不属于汽轮机专工职责范围，应推给对应专工",
+   "rule_score": 0.141,
+   "flagged": false,
+   "triage_reasons": [],
+   "device_tags": [
+    "TRANSFORMER",
+    "INSTRUMENT"
+   ],
+   "effective_level": "一般",
+   "states": [],
+   "true_state": null,
+   "truth_recipients": [
+    "synthetic-electric"
+   ],
+   "rule_recipients": [
+    "synthetic-electric",
+    "synthetic-instrument"
+   ]
+  },
+  {
+   "event_id": "HOLD6-12",
+   "category": "R",
+   "user_id": "synthetic-electric",
+   "role": "电气专工",
+   "target": 0.9,
+   "target_reason": "本人负责机组的变压器问题，必须第一时间掌握",
+   "rule_score": 0.6259,
+   "flagged": false,
+   "triage_reasons": [],
+   "device_tags": [
+    "TRANSFORMER",
+    "INSTRUMENT"
+   ],
+   "effective_level": "一般",
+   "states": [],
+   "true_state": null,
+   "truth_recipients": [
+    "synthetic-electric"
+   ],
+   "rule_recipients": [
+    "synthetic-electric",
+    "synthetic-instrument"
+   ]
+  },
+  {
+   "event_id": "HOLD6-12",
+   "category": "R",
+   "user_id": "synthetic-boiler",
+   "role": "锅炉专工",
+   "target": 0.1,
+   "target_reason": "变压器不属于锅炉专工职责范围，应推给对应专工",
+   "rule_score": 0.084,
+   "flagged": false,
+   "triage_reasons": [],
+   "device_tags": [
+    "TRANSFORMER",
+    "INSTRUMENT"
+   ],
+   "effective_level": "一般",
+   "states": [],
+   "true_state": null,
+   "truth_recipients": [
+    "synthetic-electric"
+   ],
+   "rule_recipients": [
+    "synthetic-electric",
+    "synthetic-instrument"
+   ]
+  },
+  {
+   "event_id": "HOLD6-12",
+   "category": "R",
+   "user_id": "synthetic-instrument",
+   "role": "热控专工",
+   "target": 0.1,
+   "target_reason": "变压器不属于热控专工职责范围，应推给对应专工",
+   "rule_score": 0.5489,
+   "flagged": true,
+   "triage_reasons": [
+    "匹配分 0.55 处于灰区（0.4–0.6），推或不推都有理由"
+   ],
+   "device_tags": [
+    "TRANSFORMER",
+    "INSTRUMENT"
+   ],
+   "effective_level": "一般",
+   "states": [],
+   "true_state": null,
+   "truth_recipients": [
+    "synthetic-electric"
+   ],
+   "rule_recipients": [
+    "synthetic-electric",
+    "synthetic-instrument"
+   ]
+  }
+ ]
+}

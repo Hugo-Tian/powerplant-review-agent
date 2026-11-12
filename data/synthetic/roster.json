@@ -1,0 +1,718 @@
+{
+ "metadata": {
+  "synthetic": true,
+  "description": "虚构电厂人员名单：姓名均为虚构（带“虚构-”前缀），技能、负荷、排班随机生成，仅用于演示和测试。"
+ },
+ "units": [
+  "#1",
+  "#2",
+  "#3",
+  "#4"
+ ],
+ "people": [
+  {
+   "user_id": "eng-turb-1",
+   "name": "虚构-沈洋",
+   "kind": "engineer",
+   "role": "汽轮机专工",
+   "responsible_units": [
+    "#1"
+   ],
+   "device_interests": {
+    "TURBINE": 1.0,
+    "FWP": 0.7
+   }
+  },
+  {
+   "user_id": "eng-elec-1",
+   "name": "虚构-孔勇",
+   "kind": "engineer",
+   "role": "电气专工",
+   "responsible_units": [
+    "#1"
+   ],
+   "device_interests": {
+    "TRANSFORMER": 1.0,
+    "GENERATOR": 0.8,
+    "EXCITER": 0.9
+   }
+  },
+  {
+   "user_id": "eng-boil-1",
+   "name": "虚构-王勇",
+   "kind": "engineer",
+   "role": "锅炉专工",
+   "responsible_units": [
+    "#1"
+   ],
+   "device_interests": {
+    "BOILER": 1.0,
+    "FWP": 0.8
+   }
+  },
+  {
+   "user_id": "eng-inst-1",
+   "name": "虚构-华超",
+   "kind": "engineer",
+   "role": "热控专工",
+   "responsible_units": [
+    "#1"
+   ],
+   "device_interests": {
+    "INSTRUMENT": 1.0,
+    "DCS": 1.0
+   }
+  },
+  {
+   "user_id": "eng-turb-2",
+   "name": "虚构-卫平",
+   "kind": "engineer",
+   "role": "汽轮机专工",
+   "responsible_units": [
+    "#2"
+   ],
+   "device_interests": {
+    "TURBINE": 1.0,
+    "FWP": 0.7
+   }
+  },
+  {
+   "user_id": "eng-elec-2",
+   "name": "虚构-沈勇",
+   "kind": "engineer",
+   "role": "电气专工",
+   "responsible_units": [
+    "#2"
+   ],
+   "device_interests": {
+    "TRANSFORMER": 1.0,
+    "GENERATOR": 0.8,
+    "EXCITER": 0.9
+   }
+  },
+  {
+   "user_id": "eng-boil-2",
+   "name": "虚构-姜辉",
+   "kind": "engineer",
+   "role": "锅炉专工",
+   "responsible_units": [
+    "#2"
+   ],
+   "device_interests": {
+    "BOILER": 1.0,
+    "FWP": 0.8
+   }
+  },
+  {
+   "user_id": "eng-inst-2",
+   "name": "虚构-华明",
+   "kind": "engineer",
+   "role": "热控专工",
+   "responsible_units": [
+    "#2"
+   ],
+   "device_interests": {
+    "INSTRUMENT": 1.0,
+    "DCS": 1.0
+   }
+  },
+  {
+   "user_id": "eng-turb-3",
+   "name": "虚构-许强",
+   "kind": "engineer",
+   "role": "汽轮机专工",
+   "responsible_units": [
+    "#3"
+   ],
+   "device_interests": {
+    "TURBINE": 1.0,
+    "FWP": 0.7
+   }
+  },
+  {
+   "user_id": "eng-elec-3",
+   "name": "虚构-杨伟",
+   "kind": "engineer",
+   "role": "电气专工",
+   "responsible_units": [
+    "#3"
+   ],
+   "device_interests": {
+    "TRANSFORMER": 1.0,
+    "GENERATOR": 0.8,
+    "EXCITER": 0.9
+   }
+  },
+  {
+   "user_id": "eng-boil-3",
+   "name": "虚构-吕明",
+   "kind": "engineer",
+   "role": "锅炉专工",
+   "responsible_units": [
+    "#3"
+   ],
+   "device_interests": {
+    "BOILER": 1.0,
+    "FWP": 0.8
+   }
+  },
+  {
+   "user_id": "eng-inst-3",
+   "name": "虚构-郑斌",
+   "kind": "engineer",
+   "role": "热控专工",
+   "responsible_units": [
+    "#3"
+   ],
+   "device_interests": {
+    "INSTRUMENT": 1.0,
+    "DCS": 1.0
+   }
+  },
+  {
+   "user_id": "eng-turb-4",
+   "name": "虚构-蒋辉",
+   "kind": "engineer",
+   "role": "汽轮机专工",
+   "responsible_units": [
+    "#4"
+   ],
+   "device_interests": {
+    "TURBINE": 1.0,
+    "FWP": 0.7
+   }
+  },
+  {
+   "user_id": "eng-elec-4",
+   "name": "虚构-孔涛",
+   "kind": "engineer",
+   "role": "电气专工",
+   "responsible_units": [
+    "#4"
+   ],
+   "device_interests": {
+    "TRANSFORMER": 1.0,
+    "GENERATOR": 0.8,
+    "EXCITER": 0.9
+   }
+  },
+  {
+   "user_id": "eng-boil-4",
+   "name": "虚构-李华",
+   "kind": "engineer",
+   "role": "锅炉专工",
+   "responsible_units": [
+    "#4"
+   ],
+   "device_interests": {
+    "BOILER": 1.0,
+    "FWP": 0.8
+   }
+  },
+  {
+   "user_id": "eng-inst-4",
+   "name": "虚构-严杰",
+   "kind": "engineer",
+   "role": "热控专工",
+   "responsible_units": [
+    "#4"
+   ],
+   "device_interests": {
+    "INSTRUMENT": 1.0,
+    "DCS": 1.0
+   }
+  },
+  {
+   "user_id": "mnt-m-01",
+   "name": "虚构-褚辉",
+   "kind": "maintenance",
+   "discipline": "机务",
+   "skills": [
+    "焊接",
+    "锅炉受热面",
+    "风机"
+   ],
+   "level": "高级工",
+   "shift": "A值",
+   "open_tasks": 4
+  },
+  {
+   "user_id": "mnt-m-02",
+   "name": "虚构-韩涛",
+   "kind": "maintenance",
+   "discipline": "机务",
+   "skills": [
+    "汽机本体",
+    "锅炉受热面",
+    "阀门"
+   ],
+   "level": "中级工",
+   "shift": "白班",
+   "open_tasks": 0
+  },
+  {
+   "user_id": "mnt-m-03",
+   "name": "虚构-杨平",
+   "kind": "maintenance",
+   "discipline": "机务",
+   "skills": [
+    "焊接",
+    "锅炉受热面",
+    "阀门"
+   ],
+   "level": "高级工",
+   "shift": "B值",
+   "open_tasks": 5
+  },
+  {
+   "user_id": "mnt-m-04",
+   "name": "虚构-陈杰",
+   "kind": "maintenance",
+   "discipline": "机务",
+   "skills": [
+    "换热器",
+    "泵类",
+    "风机"
+   ],
+   "level": "初级工",
+   "shift": "白班",
+   "open_tasks": 3
+  },
+  {
+   "user_id": "mnt-m-05",
+   "name": "虚构-冯勇",
+   "kind": "maintenance",
+   "discipline": "机务",
+   "skills": [
+    "焊接",
+    "锅炉受热面",
+    "风机"
+   ],
+   "level": "中级工",
+   "shift": "白班",
+   "open_tasks": 0
+  },
+  {
+   "user_id": "mnt-m-06",
+   "name": "虚构-陈明",
+   "kind": "maintenance",
+   "discipline": "机务",
+   "skills": [
+    "汽机本体",
+    "磨煤机",
+    "阀门"
+   ],
+   "level": "初级工",
+   "shift": "A值",
+   "open_tasks": 1
+  },
+  {
+   "user_id": "mnt-m-07",
+   "name": "虚构-严华",
+   "kind": "maintenance",
+   "discipline": "机务",
+   "skills": [
+    "汽机本体",
+    "焊接",
+    "风机"
+   ],
+   "level": "高级工",
+   "shift": "白班",
+   "open_tasks": 4
+  },
+  {
+   "user_id": "mnt-m-08",
+   "name": "虚构-吴斌",
+   "kind": "maintenance",
+   "discipline": "机务",
+   "skills": [
+    "换热器",
+    "汽机本体",
+    "阀门"
+   ],
+   "level": "中级工",
+   "shift": "A值",
+   "open_tasks": 4
+  },
+  {
+   "user_id": "mnt-e-01",
+   "name": "虚构-金华",
+   "kind": "maintenance",
+   "discipline": "电气",
+   "skills": [
+    "变压器",
+    "开关柜",
+    "继电保护"
+   ],
+   "level": "高级工",
+   "shift": "白班",
+   "open_tasks": 2
+  },
+  {
+   "user_id": "mnt-e-02",
+   "name": "虚构-姜涛",
+   "kind": "maintenance",
+   "discipline": "电气",
+   "skills": [
+    "低压回路",
+    "励磁",
+    "变压器"
+   ],
+   "level": "中级工",
+   "shift": "白班",
+   "open_tasks": 0
+  },
+  {
+   "user_id": "mnt-e-03",
+   "name": "虚构-陶涛",
+   "kind": "maintenance",
+   "discipline": "电气",
+   "skills": [
+    "低压回路",
+    "发电机",
+    "变频器"
+   ],
+   "level": "高级工",
+   "shift": "白班",
+   "open_tasks": 3
+  },
+  {
+   "user_id": "mnt-e-04",
+   "name": "虚构-张洋",
+   "kind": "maintenance",
+   "discipline": "电气",
+   "skills": [
+    "励磁",
+    "变压器",
+    "继电保护"
+   ],
+   "level": "初级工",
+   "shift": "B值",
+   "open_tasks": 2
+  },
+  {
+   "user_id": "mnt-e-05",
+   "name": "虚构-吕涛",
+   "kind": "maintenance",
+   "discipline": "电气",
+   "skills": [
+    "低压回路",
+    "励磁",
+    "发电机"
+   ],
+   "level": "中级工",
+   "shift": "A值",
+   "open_tasks": 1
+  },
+  {
+   "user_id": "mnt-e-06",
+   "name": "虚构-李斌",
+   "kind": "maintenance",
+   "discipline": "电气",
+   "skills": [
+    "低压回路",
+    "励磁",
+    "发电机"
+   ],
+   "level": "中级工",
+   "shift": "白班",
+   "open_tasks": 5
+  },
+  {
+   "user_id": "mnt-e-07",
+   "name": "虚构-严平",
+   "kind": "maintenance",
+   "discipline": "电气",
+   "skills": [
+    "变压器",
+    "开关柜",
+    "电机"
+   ],
+   "level": "中级工",
+   "shift": "B值",
+   "open_tasks": 4
+  },
+  {
+   "user_id": "mnt-e-08",
+   "name": "虚构-魏华",
+   "kind": "maintenance",
+   "discipline": "电气",
+   "skills": [
+    "励磁",
+    "变压器",
+    "电机"
+   ],
+   "level": "中级工",
+   "shift": "白班",
+   "open_tasks": 1
+  },
+  {
+   "user_id": "mnt-i-01",
+   "name": "虚构-陶明",
+   "kind": "maintenance",
+   "discipline": "热控",
+   "skills": [
+    "TSI",
+    "执行机构",
+    "测点"
+   ],
+   "level": "初级工",
+   "shift": "白班",
+   "open_tasks": 0
+  },
+  {
+   "user_id": "mnt-i-02",
+   "name": "虚构-金强",
+   "kind": "maintenance",
+   "discipline": "热控",
+   "skills": [
+    "DCS",
+    "DEH",
+    "执行机构"
+   ],
+   "level": "初级工",
+   "shift": "白班",
+   "open_tasks": 1
+  },
+  {
+   "user_id": "mnt-i-03",
+   "name": "虚构-何超",
+   "kind": "maintenance",
+   "discipline": "热控",
+   "skills": [
+    "DEH",
+    "TSI",
+    "测点"
+   ],
+   "level": "高级工",
+   "shift": "白班",
+   "open_tasks": 1
+  },
+  {
+   "user_id": "mnt-i-04",
+   "name": "虚构-王军",
+   "kind": "maintenance",
+   "discipline": "热控",
+   "skills": [
+    "DCS",
+    "TSI",
+    "测点"
+   ],
+   "level": "中级工",
+   "shift": "A值",
+   "open_tasks": 5
+  },
+  {
+   "user_id": "mnt-i-05",
+   "name": "虚构-韩斌",
+   "kind": "maintenance",
+   "discipline": "热控",
+   "skills": [
+    "TSI",
+    "变送器",
+    "执行机构"
+   ],
+   "level": "中级工",
+   "shift": "B值",
+   "open_tasks": 1
+  },
+  {
+   "user_id": "mnt-i-06",
+   "name": "虚构-陶超",
+   "kind": "maintenance",
+   "discipline": "热控",
+   "skills": [
+    "TSI",
+    "变送器",
+    "执行机构"
+   ],
+   "level": "中级工",
+   "shift": "白班",
+   "open_tasks": 5
+  },
+  {
+   "user_id": "mnt-i-07",
+   "name": "虚构-吴华",
+   "kind": "maintenance",
+   "discipline": "热控",
+   "skills": [
+    "DCS",
+    "执行机构",
+    "测点"
+   ],
+   "level": "高级工",
+   "shift": "A值",
+   "open_tasks": 5
+  },
+  {
+   "user_id": "mnt-i-08",
+   "name": "虚构-朱明",
+   "kind": "maintenance",
+   "discipline": "热控",
+   "skills": [
+    "DCS",
+    "DEH",
+    "TSI"
+   ],
+   "level": "中级工",
+   "shift": "白班",
+   "open_tasks": 3
+  },
+  {
+   "user_id": "duty-A-chief",
+   "name": "虚构-蒋超",
+   "kind": "duty",
+   "role": "值长",
+   "team": "A"
+  },
+  {
+   "user_id": "duty-A-1",
+   "name": "虚构-孔杰",
+   "kind": "duty",
+   "role": "值班员",
+   "team": "A"
+  },
+  {
+   "user_id": "duty-A-2",
+   "name": "虚构-冯军",
+   "kind": "duty",
+   "role": "值班员",
+   "team": "A"
+  },
+  {
+   "user_id": "duty-B-chief",
+   "name": "虚构-郑华",
+   "kind": "duty",
+   "role": "值长",
+   "team": "B"
+  },
+  {
+   "user_id": "duty-B-1",
+   "name": "虚构-陶杰",
+   "kind": "duty",
+   "role": "值班员",
+   "team": "B"
+  },
+  {
+   "user_id": "duty-B-2",
+   "name": "虚构-沈明",
+   "kind": "duty",
+   "role": "值班员",
+   "team": "B"
+  },
+  {
+   "user_id": "duty-C-chief",
+   "name": "虚构-陈洋",
+   "kind": "duty",
+   "role": "值长",
+   "team": "C"
+  },
+  {
+   "user_id": "duty-C-1",
+   "name": "虚构-曹明",
+   "kind": "duty",
+   "role": "值班员",
+   "team": "C"
+  },
+  {
+   "user_id": "duty-C-2",
+   "name": "虚构-何刚",
+   "kind": "duty",
+   "role": "值班员",
+   "team": "C"
+  },
+  {
+   "user_id": "duty-D-chief",
+   "name": "虚构-严磊",
+   "kind": "duty",
+   "role": "值长",
+   "team": "D"
+  },
+  {
+   "user_id": "duty-D-1",
+   "name": "虚构-杨军",
+   "kind": "duty",
+   "role": "值班员",
+   "team": "D"
+  },
+  {
+   "user_id": "duty-D-2",
+   "name": "虚构-蒋明",
+   "kind": "duty",
+   "role": "值班员",
+   "team": "D"
+  }
+ ],
+ "schedule": [
+  {
+   "date": "2026-11-09",
+   "day": "A",
+   "night": "C"
+  },
+  {
+   "date": "2026-11-10",
+   "day": "B",
+   "night": "D"
+  },
+  {
+   "date": "2026-11-11",
+   "day": "C",
+   "night": "A"
+  },
+  {
+   "date": "2026-11-12",
+   "day": "D",
+   "night": "B"
+  },
+  {
+   "date": "2026-11-13",
+   "day": "A",
+   "night": "C"
+  },
+  {
+   "date": "2026-11-14",
+   "day": "B",
+   "night": "D"
+  },
+  {
+   "date": "2026-11-15",
+   "day": "C",
+   "night": "A"
+  },
+  {
+   "date": "2026-11-16",
+   "day": "D",
+   "night": "B"
+  },
+  {
+   "date": "2026-11-17",
+   "day": "A",
+   "night": "C"
+  },
+  {
+   "date": "2026-11-18",
+   "day": "B",
+   "night": "D"
+  },
+  {
+   "date": "2026-11-19",
+   "day": "C",
+   "night": "A"
+  },
+  {
+   "date": "2026-11-20",
+   "day": "D",
+   "night": "B"
+  },
+  {
+   "date": "2026-11-21",
+   "day": "A",
+   "night": "C"
+  },
+  {
+   "date": "2026-11-22",
+   "day": "B",
+   "night": "D"
+  }
+ ]
+}

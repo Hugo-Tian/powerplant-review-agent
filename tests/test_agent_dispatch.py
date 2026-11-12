@@ -71,8 +71,9 @@ if HAS_JW:
     class FakeAgentsOpenAI:
         """/v1/chat/completions replaying one script per agent (urgency agent or a role, from the system prompt)."""
 
-        def __init__(self, scripts):
+        def __init__(self, scripts, route=None):
             self.scripts, self.turns, self.requests = scripts, {r: 0 for r in scripts}, []
+            self.route = route or (lambda system: (m.group(1) if (m := re.search(r"“(.+?)”岗位的岗位代理", system)) else "urgency"))
             self.port = _free_port()
             app = FastAPI()
 
@@ -80,8 +81,7 @@ if HAS_JW:
             async def chat(request: Request):
                 body = await request.json()
                 system = body["messages"][0]["content"]
-                m = re.search(r"“(.+?)”岗位的岗位代理", system)
-                who = m.group(1) if m else "urgency"
+                who = self.route(system)
                 self.requests.append(who)
                 script = self.scripts[who]
                 step = script[min(self.turns[who], len(script) - 1)]

@@ -60,6 +60,8 @@
 - **成本**：每次调查记录实际 token 用量。实测（deepseek-flash）按岗位调查每条工单约 1–2 分钱，48 人、每天 200 条约 2–4 元（`scripts/token_cost.py`）。
 - **串行团队（openJiuwen HandoffTeam，保留作对照）**：理解员不看评分只读原文，判断实际设备（须引用原文）、实际等级和应接收人；调查员在此基础上调查；复核员专门质疑调查结论，可退回一次；复核最终仍有异议时降级为“需人工判断”。理解员给出的应接收人与系统当前推送对比，提示可能漏推、可能多推的专工。
 - **设备—部件知识库**：70 个部件、180 个叫法，对应所属系统、设备代码和负责岗位（通用专业常识）。无歧义的叫法启动时加入规则词典，有歧义的只供智能体查询和分流提示。
+- **多专业会诊**：接单员判断信息是否足够（不够就列出待补充的问题）；机务、电气、热控专家互不可见地独立诊断，有分歧时交叉质询一轮；主持人按证据强度排序原因、确定责任专业，不收敛时给出现场检查项；安全审核员判断作业类型，系统按规则表生成安全措施清单（可否决）；再按技能、班次、在手任务推荐检修人员。工作台“多专业会诊”面板，`POST /orders/{id}/consult`。
+- **热控岗位**：第四个岗位（热控专工）和“热工测点 / 仪表”设备代码；推送规程写明测点故障归热控、设备真实异常不推热控。
 - **功能失效 / 劣化**：工单理解额外判断每个设备的功能状态（失效：功能已失去，含冗余全部失去；劣化：能力下降、冗余减少、趋势变坏；正常：只是测点故障），须引用原文。失效会进入重点审核；等级复核没判紧急时转值班人员确认。分类参考英文维修工单数据集 MaintIE。
 - **困难工单评测与专工盲评**：95 条刻意构造的难例（主集 + 五批留出集，留出集在相应改动前提交），分批比较规则、单智能体、团队和按岗位调查；专工盲评表只给专工看工单原文，用来检验系统和我们自己的标注。
 - **评分公式 v2**：负责机组的工单只有设备对口或紧急时才拿满岗位分，避免同机组无关工单带固定底分；每个岗位可以有自己的四维权重。
@@ -144,6 +146,8 @@ start_demo.bat showcase                                                         
 | `core/agent_dispatch.py`、`core/agent_urgency.py` | 按岗位调查、紧急程度智能体 |
 | `core/agent_team.py` | 串行团队（openJiuwen HandoffTeam，作对照） |
 | `scripts/scale_test.py` | 员工规模测试 |
+| `core/agent_consult.py`、`core/consult.py`、`scripts/eval_consult.py` | 多专业会诊、安全措施、派工与对照评测 |
+| `scripts/generate_plant_data.py`、`data/synthetic/roster.json`、`case_library.json`、`orders_large.json` | 虚构人员名单与排班、历史案例库、大批量工单 |
 | `core/finetune.py`、`scripts/export_finetune.py`、`scripts/train_lora.py` | 本地模型微调：导出人工审核记录为训练数据、LoRA / QLoRA 训练（管线已就绪，尚未用真实数据训练） |
 | `core/policy.py`、`core/knowledge.py`、`data/knowledge/` | 推送规程、设备—部件知识库 |
 | `scripts/eval_hard_cases.py`、`data/synthetic/hard_cases*.json`、`data/eval/` | 困难工单评测与结果 |
