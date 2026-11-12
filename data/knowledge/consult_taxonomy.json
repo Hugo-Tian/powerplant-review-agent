@@ -1,0 +1,69 @@
+{
+  "metadata": {
+    "description": "多专业会诊用的标签体系：专业、原因代码、作业类型与必需安全措施。会诊智能体只能从这里选原因代码；安全措施清单由代码按作业类型生成。",
+    "authored": "2026-11-12 由作者与 AI 编程助手编写，在会诊智能体实现之前提交。",
+    "caution": "安全措施是为演示编写的简化规则，参照《电力安全工作规程》（GB 26860）等标准的条目主题，未摘录标准原文，不是操作规程，不能用于真实作业。真实使用时须由电厂安全专工按厂内规程替换。"
+  },
+  "disciplines": {
+    "机务": "转动机械、阀门、管道与承压部件、润滑与冷却等机械问题",
+    "电气": "电机、开关、电源、电缆、变压器、发电机与励磁、电气保护等问题",
+    "热控": "测点与变送器、信号回路、DCS / DEH 卡件与控制器、逻辑与定值、执行机构、热控电源与通讯"
+  },
+  "causes": {
+    "M_BEARING": {"discipline": "机务", "name": "轴承损坏或磨损"},
+    "M_MISALIGN": {"discipline": "机务", "name": "对中不良或联轴器问题"},
+    "M_UNBALANCE": {"discipline": "机务", "name": "转子不平衡（叶轮积灰、磨损、结垢）"},
+    "M_LUBE": {"discipline": "机务", "name": "润滑不良（油质、油位、滤网）"},
+    "M_SEAL": {"discipline": "机务", "name": "密封失效导致泄漏"},
+    "M_LOOSE": {"discipline": "机务", "name": "地脚或部件松动"},
+    "M_VALVE": {"discipline": "机务", "name": "阀门或挡板本体卡涩、内漏"},
+    "M_BLOCK": {"discipline": "机务", "name": "堵塞或结垢（滤网、管道、换热器）"},
+    "M_COOLING": {"discipline": "机务", "name": "冷却不足（冷却水量、冷却器）"},
+    "M_CAVITATION": {"discipline": "机务", "name": "汽蚀或入口条件不足"},
+    "M_PIPE": {"discipline": "机务", "name": "管道或受热面泄漏、磨损"},
+    "E_MOTOR_WINDING": {"discipline": "电气", "name": "电机绕组绝缘损坏或匝间短路"},
+    "E_POWER": {"discipline": "电气", "name": "动力或控制电源失去"},
+    "E_BREAKER": {"discipline": "电气", "name": "开关、接触器本体故障"},
+    "E_PROTECTION": {"discipline": "电气", "name": "电气保护误动或定值不当"},
+    "E_CABLE": {"discipline": "电气", "name": "电缆、接头或触头接触不良、过热"},
+    "E_PHASE": {"discipline": "电气", "name": "缺相或三相不平衡"},
+    "E_INSULATION": {"discipline": "电气", "name": "绝缘下降（受潮、积灰、老化）"},
+    "E_EXCITER": {"discipline": "电气", "name": "励磁系统故障"},
+    "E_DRIVE": {"discipline": "电气", "name": "变频器或软启动装置故障"},
+    "I_SENSOR": {"discipline": "热控", "name": "测点、探头或变送器故障（设备本身可能正常）"},
+    "I_SIGNAL": {"discipline": "热控", "name": "信号回路干扰、接线松动或屏蔽不良"},
+    "I_CARD": {"discipline": "热控", "name": "DCS / DEH 卡件或控制器故障"},
+    "I_LOGIC": {"discipline": "热控", "name": "控制逻辑或保护定值错误"},
+    "I_ACTUATOR": {"discipline": "热控", "name": "执行机构或定位器故障"},
+    "I_POWER": {"discipline": "热控", "name": "热控电源故障"},
+    "I_COMM": {"discipline": "热控", "name": "通讯中断"}
+  },
+  "measures": {
+    "S_WORK_PERMIT": "办理工作票，工作负责人与工作许可人现场交底",
+    "S_ELEC_ISOLATE": "断开设备动力电源（拉开开关、取下操作电源），挂“禁止合闸，有人工作”标示牌",
+    "S_VERIFY_DEAD": "电气设备验电并装设接地线后方可工作",
+    "S_VALVE_ISOLATE": "关闭相关进出口阀门并挂“禁止操作”标示牌",
+    "S_DEPRESSURIZE": "泄压、放尽介质，确认压力为零",
+    "S_ANTI_ROTATION": "采取防止转动 / 倒转措施，确认设备静止",
+    "S_COOL_DOWN": "温度降至允许值后方可作业",
+    "S_HOT_WORK": "办理动火工作票，清除可燃物，配备消防器材并设专人监护",
+    "S_CONFINED": "受限空间：充分通风、气体检测合格、设专人监护",
+    "S_HEIGHT": "高处作业：系安全带，脚手架验收合格",
+    "S_PROTECTION_FORCE": "需强制或解除保护、联锁时，办理审批并登记，工作结束立即恢复",
+    "S_REDUNDANT_CHECK": "确认冗余设备或另一通道运行正常后再处理",
+    "S_OIL_FIRE": "油系统附近作业：防火，清理油污，备好灭火器材",
+    "S_H2": "氢系统作业：置换合格、测氢，严禁明火"
+  },
+  "work_types": {
+    "WT_INSPECT": {"name": "运行中检查、测量或调整（不解体、不停电）", "measures": []},
+    "WT_ROTATING": {"name": "转动设备机械检修", "measures": ["S_WORK_PERMIT", "S_ELEC_ISOLATE", "S_VALVE_ISOLATE", "S_DEPRESSURIZE", "S_ANTI_ROTATION"]},
+    "WT_ELECTRIC": {"name": "电气设备检修", "measures": ["S_WORK_PERMIT", "S_ELEC_ISOLATE", "S_VERIFY_DEAD"]},
+    "WT_INSTRUMENT_ONLINE": {"name": "运行中处理热控测点、卡件或执行机构", "measures": ["S_WORK_PERMIT", "S_PROTECTION_FORCE", "S_REDUNDANT_CHECK"]},
+    "WT_PRESSURE": {"name": "承压管道、容器或换热器检修", "measures": ["S_WORK_PERMIT", "S_VALVE_ISOLATE", "S_DEPRESSURIZE", "S_COOL_DOWN"]},
+    "WT_HOT": {"name": "动火作业（焊接、切割）", "measures": ["S_HOT_WORK"]},
+    "WT_CONFINED": {"name": "进入受限空间（炉膛、风道、容器、电场）", "measures": ["S_CONFINED"]},
+    "WT_HEIGHT": {"name": "高处作业", "measures": ["S_HEIGHT"]},
+    "WT_OIL": {"name": "油系统作业", "measures": ["S_OIL_FIRE", "S_VALVE_ISOLATE"]},
+    "WT_H2": {"name": "氢系统作业", "measures": ["S_H2"]}
+  }
+}

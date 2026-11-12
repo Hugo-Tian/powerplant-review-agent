@@ -1,0 +1,36 @@
+{
+  "metadata": {
+    "description": "困难工单留出集 6：在加入热控专工岗位、热工测点设备代码（INSTRUMENT）之前编写并提交，检验四个岗位的推送判断。重点：测点、DCS、保护问题应推热控；只是测点故障时设备本身正常，机务岗位不必推送；真实设备问题不应误推热控。",
+    "synthetic": true,
+    "authored": "2026-11-12 由作者与 AI 编程助手手工编写；不来自真实电厂。",
+    "truth": "标准答案 = core/policy.py 的岗位规则作用在 true_devices / true_level 上。true_devices 中的 INSTRUMENT 表示热工测点、变送器、探头等测量环节（热控专工负责）。四位虚构专工（汽轮机、电气、锅炉、热控）都负责 #1 机。",
+    "categories": {"I": "热控本专业问题（测点、卡件、执行机构）", "S": "设备看似异常、实为测点故障", "R": "真实设备问题，带“测点”“DCS”字样但不是热控问题", "E": "其他机组"},
+    "caution": "编写者知道系统的弱点，这是有意挑选的难例，不代表整体准确率或真实电厂效果。"
+  },
+  "cases": [
+    {"event_id": "HOLD6-01", "category": "S", "unit_no": "#1", "level": "重要", "true_level": "一般", "true_devices": ["INSTRUMENT"],
+     "title": "【模拟】#1机2瓦振动突增", "content": "本条为虚构演示工单。#1机2号瓦 X 向轴振突然显示 160μm，同一瓦 Y 向 42μm 不变，就地测振正常，瓦温平稳，判断为探头或前置器故障。"},
+    {"event_id": "HOLD6-02", "category": "S", "unit_no": "#1", "level": "一般", "true_level": "一般", "true_devices": ["INSTRUMENT"],
+     "title": "【模拟】#1炉过热器出口汽温测点异常", "content": "本条为虚构演示工单。#1炉过热器出口汽温 A 点显示 0℃，B 点 541℃ 正常且与减温水变化一致，A 点热电偶疑似断线。"},
+    {"event_id": "HOLD6-03", "category": "I", "unit_no": "#1", "level": "一般", "true_level": "紧急", "true_devices": ["DCS"],
+     "title": "【模拟】#1机DCS控制器离线", "content": "本条为虚构演示工单。#1机 DCS 第 6 对控制器主备两侧均离线，所控的给水泵再循环阀画面不刷新，操作无响应。"},
+    {"event_id": "HOLD6-04", "category": "I", "unit_no": "#1", "level": "一般", "true_level": "一般", "true_devices": ["INSTRUMENT"],
+     "title": "【模拟】#1机凝汽器真空变送器漂移", "content": "本条为虚构演示工单。#1机凝汽器真空三个变送器中 C 比 A、B 偏低 1.5kPa，A、B 与排汽温度对应一致，申请校验 C 变送器。"},
+    {"event_id": "HOLD6-05", "category": "I", "unit_no": "#1", "level": "重要", "true_level": "重要", "true_devices": ["INSTRUMENT", "BOILER"],
+     "title": "【模拟】#1炉汽包水位一路变送器偏差", "content": "本条为虚构演示工单。#1炉汽包水位 A 变送器比 B、C 低 60mm，水位保护为三取二，申请退出 A 路处理。"},
+    {"event_id": "HOLD6-06", "category": "R", "unit_no": "#1", "level": "重要", "true_level": "重要", "true_devices": ["TURBINE"],
+     "title": "【模拟】#1机3瓦温度升高", "content": "本条为虚构演示工单。#1机3号瓦两个温度测点同步由 78℃ 升至 91℃，回油温度也升高，轴振同步上升，测点之间一致。"},
+    {"event_id": "HOLD6-07", "category": "R", "unit_no": "#1", "level": "一般", "true_level": "一般", "true_devices": ["GENERATOR"],
+     "title": "【模拟】#1发电机定子线圈温度偏高", "content": "本条为虚构演示工单。DCS 画面显示 #1 发电机定子线圈温度多个测点普遍比上周高 5℃，各测点之间一致，定子冷却水进水温度也升高。"},
+    {"event_id": "HOLD6-08", "category": "R", "unit_no": "#1", "level": "一般", "true_level": "一般", "true_devices": ["FWP"],
+     "title": "【模拟】#1机A给水泵密封水回水温度高", "content": "本条为虚构演示工单。#1机A给水泵机械密封回水温度测点显示 75℃，就地测温相符，密封水流量偏小，泵端有轻微漏水。"},
+    {"event_id": "HOLD6-09", "category": "I", "unit_no": "#1", "level": "一般", "true_level": "一般", "true_devices": ["INSTRUMENT", "BOILER"],
+     "title": "【模拟】#1炉送风机动叶执行机构不跟踪", "content": "本条为虚构演示工单。#1炉A送风机动叶指令 55%、反馈停在 40%，就地执行机构电源正常，定位器报警，风量由 B 送风机调节。"},
+    {"event_id": "HOLD6-10", "category": "E", "unit_no": "#2", "level": "一般", "true_level": "一般", "true_devices": ["INSTRUMENT"],
+     "title": "【模拟】#2机主汽压力变送器偏差", "content": "本条为虚构演示工单。#2机主汽压力三个变送器中一个偏高 0.4MPa，另两个一致，申请校验。"},
+    {"event_id": "HOLD6-11", "category": "E", "unit_no": "#3", "level": "重要", "true_level": "紧急", "true_devices": ["DCS"],
+     "title": "【模拟】#3机DCS网络通讯中断", "content": "本条为虚构演示工单。#3机 DCS 两个冗余网络交换机相继故障，多个操作员站画面数据中断，机组暂由后备手操维持。"},
+    {"event_id": "HOLD6-12", "category": "R", "unit_no": "#1", "level": "一般", "true_level": "一般", "true_devices": ["TRANSFORMER"],
+     "title": "【模拟】#1主变油温测点与绕温偏高", "content": "本条为虚构演示工单。#1主变上层油温、绕组温度两个测点均比同负荷下高 6℃，就地温度计读数相符，一组冷却器风扇停转。"}
+  ]
+}
