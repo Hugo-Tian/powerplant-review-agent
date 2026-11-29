@@ -14,7 +14,7 @@ import export_finetune  # noqa: E402
 import train_lora  # noqa: E402
 
 ORDER = {"event_id": "PLANT-0001", "title": "#2机润滑油压低", "content": "主油泵出口油压降至 0.08MPa 并持续下降，轴瓦温度上升",
-         "level": "一般", "unit_no": "#2", "device_type_name": "汽轮机"}
+         "level": "普通", "unit_no": "#2", "device_type_name": "汽轮机"}
 RESULT = {"score": 0.62, "push_type": "personal",
           "tags": [{"code": "TURBINE", "category": "device_type", "span": "汽轮机", "confidence": 1.0, "llm": True},
                    {"code": "KW_BEARING", "category": "keyword", "span": "轴瓦", "confidence": 0.8, "llm": False}],
@@ -46,12 +46,12 @@ class FinetuneTests(unittest.TestCase):
         duty = {"status": "confirmed", "comment": "润滑油压持续下降", "span": "持续下降"}
         s = ft.analysis_sample(ORDER, RESULT, rejected_terms={("出口油压", "keyword")}, duty=duty, val_ratio=0.1)
         self.assertEqual(s["messages"][0]["content"], SYSTEM_PROMPT)
-        self.assertEqual(s["messages"][1]["content"], build_user_prompt(ft.order_text(ORDER), "一般"))
+        self.assertEqual(s["messages"][1]["content"], build_user_prompt(ft.order_text(ORDER), "普通"))
         out = json.loads(s["messages"][2]["content"])
         self.assertEqual([t["code"] for t in out["tags"]], ["TURBINE"])  # 只取大模型给的标签
         self.assertEqual([n["term"] for n in out["new_terms"]], ["主油泵"])  # 驳回的新词被删掉
-        self.assertEqual(out["level_review"]["suggested_level"], "紧急")
-        self.assertEqual(out["level_review"]["evidence"], "持续下降")
+        self.assertEqual(out["priority_review"]["suggested_priority"], "紧急")
+        self.assertEqual(out["priority_review"]["evidence"], "持续下降")
         self.assertEqual(out["states"], [])  # 线上输出的状态原样作为目标（这条没有）
         self.assertEqual(s["meta"]["label_source"], "human")
         self.assertFalse(s["meta"]["synthetic_order"])
@@ -59,7 +59,7 @@ class FinetuneTests(unittest.TestCase):
 
     def test_teacher_only_sample_keeps_level_and_evidence_must_be_in_text(self):
         s = ft.analysis_sample(ORDER, RESULT, rejected_terms=set(), duty=None, val_ratio=0.1)
-        self.assertEqual(json.loads(s["messages"][2]["content"])["level_review"]["suggested_level"], "一般")
+        self.assertIsNone(json.loads(s["messages"][2]["content"])["priority_review"]["suggested_priority"])
         self.assertEqual(s["meta"]["label_source"], "teacher")
         bad = {"status": "confirmed", "comment": "", "span": "原文没有的话"}
         self.assertIsNone(ft.analysis_sample(ORDER, RESULT, rejected_terms=set(), duty=bad, val_ratio=0.1))

@@ -96,7 +96,7 @@ class BehaviorApiTests(unittest.TestCase):
     def test_predict_by_user_id_and_push_run(self):
         self.client.put('/users/u1', json={'role': '汽轮机专工', 'responsible_units': ['#2'],
                                            'device_interests': {'TURBINE': 1.0}})
-        order = dict(REQUEST['order'], level='一般', unit_no='#1')
+        order = dict(REQUEST['order'], level='普通', unit_no='#1')
         first = self.client.post('/predict', json={'order': order, 'user_id': 'u1'})
         self.assertEqual(first.status_code, 200, first.text)
         self.assertEqual(self.client.post('/predict', json={'order': order}).status_code, 422)

@@ -37,7 +37,7 @@ class SyntheticDataTests(unittest.TestCase):
                 model = next(m for m in catalogs['device_models'] if m['id'] == order['model_id'])
                 self.assertEqual(model['manufacturer_id'], order['manufacturer_id'])
                 self.assertEqual(model['device_type_id'], order['device_type_id'])
-        self.assertEqual({o['level'] for o in self.data['orders']}, {'一般', '重要', '紧急', '建议'})
+        self.assertEqual({o['level'] for o in self.data['orders']}, {'普通', '高', '紧急', '普通'})
 
     def test_all_generated_requests_through_api(self):
         requests = json.loads((ROOT / 'data/synthetic/predict_requests.json').read_text(encoding='utf-8'))
@@ -65,7 +65,7 @@ class SyntheticDataTests(unittest.TestCase):
         profiles = [UserProfile(**p) for p in self.data['profiles']]
         for device_id, specialist in [(1, 0), (4, 1), (3, 2)]:
             source = next(o for o in self.data['orders']
-                          if o['device_type_id'] == device_id and o['level'] == '一般'
+                          if o['device_type_id'] == device_id and o['level'] == '普通'
                           and o['unit_id'] != 1)
             order = WorkOrder(**to_predict_request(source, self.data['catalogs'], self.data['profiles'][0])['order'])
             scores = [predictor.predict(order, p)['score'] for p in profiles]

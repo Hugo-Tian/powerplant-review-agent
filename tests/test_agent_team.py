@@ -86,7 +86,7 @@ UNDERSTAND = [
     {"calls": [("submit_understanding", {
         "devices": [{"code": "TURBINE", "span": "汽轮机"}, {"code": "NOT_A_CODE", "span": "汽轮机"},
                     {"code": "BOILER", "span": "原文里没有这句话"}],
-        "level": "一般", "summary": "汽轮机振动问题",
+        "level": "普通", "summary": "汽轮机振动问题",
         "recipients": [{"user_id": "u-turbine", "reason": "汽轮机专工"}, {"user_id": "ghost", "reason": "x"}]})]},
     {"calls": [(TRANSFER, {"reason": "交给调查"})]},
     {"content": "完成"},

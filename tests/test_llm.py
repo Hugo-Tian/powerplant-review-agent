@@ -52,7 +52,7 @@ OPENAI = LLMConfig("openai", "k", "deepseek-chat", "https://api.deepseek.com/v1"
 
 class ValidationTests(unittest.TestCase):
     def test_whitelist_span_and_upgrade_rules(self):
-        tags, terms, review, dropped = validate(ANSWER, TEXT, "一般")
+        tags, terms, review, dropped = validate(ANSWER, TEXT, "普通")
         self.assertEqual([(t.code, t.name, t.source) for t in tags],
                          [("TURBINE", "汽轮机", "llm"), ("FAULT_LEAKAGE", "泄漏", "llm")])
         self.assertEqual(terms, [{"term": "轴瓦", "category": "keyword", "span": "轴瓦温度"}])
@@ -67,15 +67,15 @@ class ValidationTests(unittest.TestCase):
             {"term": "受热面", "category": "keyword", "span": "受热面"},
             {"term": "受热面", "category": "device_type", "span": "受热面"},
             {"term": "测点信息复核与全面系统性排查", "category": "keyword", "span": "测点信息复核与全面系统性排查"}]}
-        _, terms, _, dropped = validate(raw, text, "一般")
+        _, terms, _, dropped = validate(raw, text, "普通")
         self.assertEqual(terms, [{"term": "受热面", "category": "keyword", "span": "受热面"}])
         self.assertEqual(sorted(d["why"] for d in dropped), ["同一新词重复出现", "新词是编号或型号", "新词过短或是长短语"])
 
     def test_never_downgrades_or_upgrades_without_evidence(self):
-        down = dict(ANSWER, level_review={"suggested_level": "一般", "reason": "", "evidence": "漏油", "confidence": 1})
+        down = dict(ANSWER, level_review={"suggested_level": "普通", "reason": "", "evidence": "漏油", "confidence": 1})
         self.assertIsNone(validate(down, TEXT, "紧急")[2])
         noev = dict(ANSWER, level_review={"suggested_level": "紧急", "reason": "x", "evidence": "爆炸", "confidence": 1})
-        self.assertIsNone(validate(noev, TEXT, "一般")[2])
+        self.assertIsNone(validate(noev, TEXT, "普通")[2])
 
     def test_states_must_quote_text_and_use_known_severity(self):
         raw = {"states": [{"object": "汽机", "severity": "degraded", "span": "轴承振动大"},
@@ -95,7 +95,7 @@ class ValidationTests(unittest.TestCase):
         self.assertIn("冗余全部失去", SYSTEM_PROMPT)  # 失效的定义写进了提示词
 
     def test_garbage_is_tolerated(self):
-        self.assertEqual(validate({"tags": ["x", None], "new_terms": "bad"}, TEXT, "一般")[:3], ([], [], None))
+        self.assertEqual(validate({"tags": ["x", None], "new_terms": "bad"}, TEXT, "普通")[:3], ([], [], None))
 
 
 class ProviderTests(unittest.TestCase):
@@ -103,12 +103,12 @@ class ProviderTests(unittest.TestCase):
         calls, cache = [], {}
         analyzer = OrderAnalyzer(OPENAI, client=LLMClient(OPENAI, openai_transport(ANSWER, calls)),
                                  cache_get=cache.get, cache_set=cache.__setitem__)
-        first = analyzer.analyze(TEXT, "一般")
+        first = analyzer.analyze(TEXT, "普通")
         self.assertEqual(first.status, "ok")
         self.assertFalse(first.cached)
         self.assertEqual(calls[0]["response_format"], {"type": "json_object"})
         self.assertIn("TURBINE=", calls[0]["messages"][1]["content"])  # vocabulary in prompt
-        second = analyzer.analyze(TEXT, "一般")
+        second = analyzer.analyze(TEXT, "普通")
         self.assertTrue(second.cached)
         self.assertEqual(len(calls), 1)
 
@@ -116,16 +116,16 @@ class ProviderTests(unittest.TestCase):
         cfg = LLMConfig("anthropic", "k", "claude-haiku-5-5", "https://api.anthropic.com")
         calls = []
         a = OrderAnalyzer(cfg, client=LLMClient(cfg, anthropic_transport(ANSWER, calls)))
-        self.assertEqual(len(a.analyze(TEXT, "一般").tags), 2)
-        self.assertTrue(calls[0]["messages"][0]["content"].endswith("\"states\": [...]}"))
+        self.assertEqual(len(a.analyze(TEXT, "普通").tags), 2)
+        self.assertIn("defect_review、priority_review、states", calls[0]["messages"][0]["content"])
 
     def test_errors_fall_back(self):
         bad = httpx.MockTransport(lambda r: httpx.Response(500, json={}))
         a = OrderAnalyzer(OPENAI, client=LLMClient(OPENAI, bad))
-        result = a.analyze(TEXT, "一般")
+        result = a.analyze(TEXT, "普通")
         self.assertEqual(result.status, "error")
         self.assertIn("500", result.error)
-        self.assertEqual(OrderAnalyzer(LLMConfig()).analyze(TEXT, "一般").status, "disabled")
+        self.assertEqual(OrderAnalyzer(LLMConfig()).analyze(TEXT, "普通").status, "disabled")
 
     def test_config_from_env(self):
         import os
@@ -151,7 +151,7 @@ class DeepSeekTests(unittest.TestCase):
             content = "" if len(calls) == 1 else json.dumps(ANSWER, ensure_ascii=False)
             return httpx.Response(200, json={"choices": [{"message": {"content": content}}]})
         a = OrderAnalyzer(cfg, client=LLMClient(cfg, httpx.MockTransport(handler)))
-        self.assertEqual(a.analyze(TEXT, "一般").status, "ok")
+        self.assertEqual(a.analyze(TEXT, "普通").status, "ok")
         self.assertEqual(len(calls), 2)
         self.assertEqual(calls[0]["thinking"], {"type": "disabled"})
         self.assertIn("json", calls[0]["messages"][0]["content"])
@@ -159,7 +159,7 @@ class DeepSeekTests(unittest.TestCase):
 
 class PredictorTests(unittest.TestCase):
     def test_llm_tags_and_upgrade_change_the_score(self):
-        order = WorkOrder("e1", "#1机组异常", TEXT, "一般", "#1")  # 本人负责的机组：紧急保底生效
+        order = WorkOrder("e1", "#1机组异常", TEXT, "普通", "#1")  # 本人负责的机组：紧急保底生效
         base = PushPredictor().predict(order, PROFILE)
         calls = []
         llm = PushPredictor(analyzer=OrderAnalyzer(OPENAI, client=LLMClient(OPENAI, openai_transport(ANSWER, calls))))
@@ -170,8 +170,8 @@ class PredictorTests(unittest.TestCase):
         self.assertEqual(result["effective_level"], "紧急")
         self.assertEqual(result["push_type"], "emergency")
         self.assertGreaterEqual(result["score"], 0.75)
-        self.assertTrue(result["push_reasons"][0].startswith("AI 复核：等级由「一般」上调为「紧急」"))
-        other = llm.predict(WorkOrder("e2", "#2机组异常", TEXT, "一般", "#2"), PROFILE)  # 其他机组：不套紧急保底
+        self.assertTrue(result["push_reasons"][0].startswith("AI 复核：等级由「普通」上调为「紧急」"))
+        other = llm.predict(WorkOrder("e2", "#2机组异常", TEXT, "普通", "#2"), PROFILE)  # 其他机组：不套紧急保底
         self.assertEqual(other["effective_level"], "紧急")
         self.assertNotEqual(other["push_type"], "emergency")
         conf = lambda r, code: next(t["confidence"] for t in r["tags"] if t["code"] == code)  # noqa: E731
@@ -185,13 +185,13 @@ class PredictorTests(unittest.TestCase):
     def test_failed_state_triggers_review(self):
         answer = dict(ANSWER, level_review={}, states=[{"object": "油管", "severity": "failed", "span": "冒烟着火迹象"}])
         llm = PushPredictor(analyzer=OrderAnalyzer(OPENAI, client=LLMClient(OPENAI, openai_transport(answer, []))))
-        result = llm.predict(WorkOrder("e3", "#1机组异常", TEXT, "一般", "#1"), PROFILE)
+        result = llm.predict(WorkOrder("e3", "#1机组异常", TEXT, "普通", "#1"), PROFILE)
         self.assertEqual(result["analysis"]["states"], answer["states"])
         self.assertIn("原文描述功能已失去（失效）：油管“冒烟着火迹象”", result["triage"]["reasons"])
         self.assertTrue(result["triage"]["needs_review"])
         degraded = dict(answer, states=[{"object": "汽机", "severity": "degraded", "span": "轴承振动大"}])
         llm2 = PushPredictor(analyzer=OrderAnalyzer(OPENAI, client=LLMClient(OPENAI, openai_transport(degraded, []))))
-        r2 = llm2.predict(WorkOrder("e4", "#1机组异常", TEXT, "一般", "#1"), PROFILE)
+        r2 = llm2.predict(WorkOrder("e4", "#1机组异常", TEXT, "普通", "#1"), PROFILE)
         self.assertFalse(any("失效" in r for r in r2["triage"]["reasons"]))
 
 
@@ -204,7 +204,7 @@ class ApiTests(unittest.TestCase):
             status = client.get("/llm/status").json()
             self.assertEqual((status["enabled"], status["provider"], status["cached_results"]),
                              (True, "openai", 0))
-            body = {"order": {"event_id": "e1", "title": "#2机组异常", "content": TEXT, "level": "一般", "unit_no": "#2"},
+            body = {"order": {"event_id": "e1", "title": "#2机组异常", "content": TEXT, "level": "普通", "unit_no": "#2"},
                     "profile": {"user_id": "u", "role": "汽轮机专工", "device_interests": {"TURBINE": 1.0}}}
             r = client.post("/predict", json=body).json()
             self.assertEqual(r["effective_level"], "紧急")

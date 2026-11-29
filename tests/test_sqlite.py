@@ -10,6 +10,22 @@ from test_demo_api import REQUEST
 
 
 class SQLiteTests(unittest.TestCase):
+    def test_joint_review_publishes_one_risk_record_across_duty_confirmation(self):
+        from core.sqlite_store import SQLiteOrderStore
+
+        with TemporaryDirectory() as tmp:
+            store = SQLiteOrderStore(Path(tmp) / 'test.sqlite3')
+            review = {'engine': 'openjiuwen_order', 'status': 'ok',
+                      'urgency': {'status': 'ok', 'level': '紧急', 'reason': '需值班确认'}}
+            recorded = store.save_dispatch_run('event', review)
+            risk = store.latest_urgency_run('event')
+            self.assertIsNotNone(risk)
+            self.assertEqual(recorded['urgency'], risk)
+            self.assertEqual(risk['level'], '紧急')
+            store.save_dispatch_run('event', dict(recorded, suspected_emergency={'status': 'confirmed'}))
+            with store.connection() as conn:
+                self.assertEqual(conn.execute('SELECT COUNT(*) FROM urgency_runs').fetchone()[0], 1)
+
     def test_restart_feedback_and_user_isolation(self):
         with TemporaryDirectory() as tmp:
             path = Path(tmp) / 'test.sqlite3'
@@ -28,7 +44,10 @@ class SQLiteTests(unittest.TestCase):
                 self.assertEqual(row['latest_prediction'], prediction)
                 self.assertEqual(row['effective_result']['score'], 0)
                 self.assertEqual(row['effective_result']['source'], 'human')
-                self.assertEqual(row['latest_feedback'], corrected.json())
+                feedback = corrected.json()
+                self.assertIn('weight_update', feedback)
+                feedback.pop('weight_update')
+                self.assertEqual(row['latest_feedback'], feedback)
                 self.assertEqual(len(row['history'][0]['feedback']), 2)
                 other = deepcopy(REQUEST)
                 other['profile']['user_id'] = 'other'

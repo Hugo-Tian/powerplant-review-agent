@@ -14,7 +14,7 @@ from demo_api import create_app
 ROOT = Path(__file__).resolve().parents[1]
 REQUESTS = json.loads((ROOT / 'data/synthetic/predict_requests.json').read_text(encoding='utf-8'))
 CFG = LLMConfig("openai", "k", "deepseek-flash", "https://api.deepseek.com", thinking="disabled")
-ANALYSIS = {"tags": [], "new_terms": [], "level_review": {"suggested_level": "一般", "reason": "", "evidence": "", "confidence": 0.5}}
+ANALYSIS = {"tags": [], "new_terms": [], "level_review": {"suggested_level": "普通", "reason": "", "evidence": "", "confidence": 0.5}}
 
 
 def call(i, name, args):
@@ -44,7 +44,7 @@ GOOD_SCRIPT = [
     {"content": "先看评分和画像。", "calls": [call(1, "get_prediction", {}), call(2, "get_user_profile", {})]},
     {"content": "看相似工单的人工结论。", "calls": [call(3, "search_similar", {"k": 3})]},
     {"calls": [call(4, "user_review_history", {"tag_code": "TURBINE"})]},
-    {"calls": [call(5, "what_if", {"interest_overrides": {"TURBINE": 0.2}, "level": "重要"})]},
+    {"calls": [call(5, "what_if", {"interest_overrides": {"TURBINE": 0.2}, "level": "高"})]},
     {"calls": [call(6, "submit_conclusion", {
         "recommendation": "push", "suggested_score": 0.72, "confidence": "medium",
         "summary": "汽轮机工单与本人职责相关，相似工单曾被确认。",

@@ -66,6 +66,19 @@ class ApiTests(unittest.TestCase):
         self.assertIn('/predict', schema['paths'])
         self.assertIn('/orders', schema['paths'])
 
+    def test_review_accepts_v5_and_checks_quotes_against_the_saved_order(self):
+        self.client.post('/predict', json=REQUEST).raise_for_status()
+        url = '/orders/demo-001/dispatch-review'
+        data = {'issues': [], 'defect_review': {'status': 'absent', 'evidence': '原文不存在'},
+                'priority_review': {'suggested_priority': None, 'evidence': ''}}
+        self.assertEqual(self.client.post(url, json={'understanding': data}).status_code, 422)
+        normal = deepcopy(REQUEST)
+        normal['order'].update(content='复查轴承运行正常，无缺陷', title='轴承复查')
+        self.client.post('/predict', json=normal).raise_for_status()
+        data['defect_review']['evidence'] = '运行正常，无缺陷'
+        run = self.client.post(url, json={'understanding': data}).json()
+        self.assertEqual((run['status'], run['push_count'], run['tool_calls']), ('ok', 0, 0))
+
 
 if __name__ == '__main__':
     unittest.main()

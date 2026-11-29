@@ -36,7 +36,7 @@ def fake_llm(calls):
                       "supported_suggestions": [0, 99]}
         else:
             answer = {"tags": [], "new_terms": [], "level_review": {
-                "suggested_level": "一般", "reason": "", "evidence": "", "confidence": 0.5}}
+                "suggested_level": "普通", "reason": "", "evidence": "", "confidence": 0.5}}
         return httpx.Response(200, json={"choices": [{"message": {"content": json.dumps(answer, ensure_ascii=False)}}]})
     return httpx.MockTransport(handler)
 
@@ -85,7 +85,7 @@ class UnitTests(unittest.TestCase):
             b = {d: rnd.random() for d in hidden}
             score = sum(b[d] * hidden[d] for d in hidden)
             model = sum(b[d] * w for d, w in zip(hidden, (0.35, 0.30, 0.20, 0.15)))
-            samples.append({"order": {"level": "一般"}, "result": {"breakdown": b, "score": model, "push_type": "personal"},
+            samples.append({"order": {"level": "普通"}, "result": {"breakdown": b, "score": model, "push_type": "personal"},
                             "feedback": {"action": "correct", "corrected_score": score}})
         out = fit_weights(samples, {"device_type": 0.35, "behavior": 0.30, "role": 0.20, "manufacturer": 0.15})
         self.assertEqual(out["status"], "ok")
@@ -97,7 +97,7 @@ class UnitTests(unittest.TestCase):
 
     def test_metrics_and_profile_suggestions(self):
         def sample(pid, score, corrected, code="TRANSFORMER"):
-            return {"order": {"event_id": pid, "title": pid, "level": "一般"},
+            return {"order": {"event_id": pid, "title": pid, "level": "普通"},
                     "profile": {"device_interests": {"TRANSFORMER": 0.8}},
                     "result": {"prediction_id": pid, "user_id": "u", "score": score, "breakdown": {},
                                "tags": [{"code": code, "name": "变压器", "category": "device_type"}],
@@ -187,6 +187,10 @@ class ApiTests(unittest.TestCase):
         applied = self.client.put("/learning/weights", json={"weights": sug["suggested"], "reviewer": "t",
                                                              "note": "测试"}).json()
         self.assertEqual((applied["source"], applied["history"][0]["reviewer"]), ("learned", "t"))
+        role = REQUESTS[0]["profile"]["role"]
+        self.assertEqual(self.client.get("/learning/weights", params={"role": role}).json()["source"], "role")
+        self.assertEqual(self.client.delete("/learning/weights", params={"reviewer": "t", "role": role})
+                         .json()["source"], "learned")
         order = REQUESTS[50]["order"]
         self.client.post("/predict", json={"order": order, "user_id": self.user})
         row = next(r for r in self.client.get(f"/orders?user_id={self.user}&limit=200").json()["items"]
@@ -257,17 +261,17 @@ class MatchingV2Tests(unittest.TestCase):
         self.tag = lambda code, name: {"code": code, "name": name, "category": "device_type", "confidence": 0.9}
 
     def test_own_unit_unrelated_device_gets_partial_role(self):
-        r = self.engine.score("e", self.profile, [self.tag("TURBINE", "汽轮机")], "#1", "一般")
+        r = self.engine.score("e", self.profile, [self.tag("TURBINE", "汽轮机")], "#1", "普通")
         self.assertEqual(r.breakdown["role"], 0.3)
         self.assertEqual(r.push_type, "device_group")
         self.assertNotIn("事件发生在您负责的机组 #1", r.push_reasons)
 
     def test_own_unit_own_device_and_emergency_get_full_role(self):
-        own = self.engine.score("e", self.profile, [self.tag("TRANSFORMER", "变压器")], "#1", "一般")
+        own = self.engine.score("e", self.profile, [self.tag("TRANSFORMER", "变压器")], "#1", "普通")
         self.assertEqual((own.breakdown["role"], own.push_type), (1.0, "personal"))
         emergency = self.engine.score("e", self.profile, [self.tag("TURBINE", "汽轮机")], "#1", "紧急")
         self.assertEqual(emergency.breakdown["role"], 1.0)
-        other_unit = self.engine.score("e", self.profile, [self.tag("TRANSFORMER", "变压器")], "#2", "一般")
+        other_unit = self.engine.score("e", self.profile, [self.tag("TRANSFORMER", "变压器")], "#2", "普通")
         self.assertEqual(other_unit.breakdown["role"], 0.7)
 
 
@@ -315,3 +319,55 @@ class SimilarOutcomeScopeTests(unittest.TestCase):
             self.assertFalse(any("相似工单" in x for x in mine["triage"]["reasons"]))
             theirs = c.post("/predict", json={"order": orders[1], "user_id": "elec"}).json()
             self.assertTrue(any("相似工单" in x for x in theirs["triage"]["reasons"]))
+
+class AutomaticFeedbackWeightsTests(unittest.TestCase):
+    def setUp(self):
+        tmp = TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.client = TestClient(create_app(Path(tmp.name) / "feedback.sqlite3", llm_config=LLMConfig()))
+        self.client.__enter__()
+        self.addCleanup(self.client.__exit__, None, None, None)
+        self.order = {"event_id": "learn-one", "title": "给水泵振动超标", "unit_no": "#1",
+                      "level": "普通", "defect_status": "present"}
+        self.profile = {"user_id": "learn-user", "role": "热控专工", "responsible_units": ["#1"],
+                        "device_interests": {"FWP": 1.0}}
+
+    def predict(self):
+        return self.client.post("/predict", json={"order": self.order, "profile": self.profile}).raise_for_status().json()
+
+    def weights(self):
+        return self.client.get("/learning/weights", params={"role": self.profile["role"]}).raise_for_status().json()
+
+    def feedback(self, prediction, **fields):
+        return self.client.post(f"/predictions/{prediction['prediction_id']}/feedback",
+                                json={"reviewer": "值班审核", **fields}).raise_for_status().json()
+
+    def test_correction_updates_role_weights_and_the_next_prediction(self):
+        original = self.predict()
+        current = self.weights()["weights"]
+        review = self.feedback(original, action="correct", corrected_score=0.9, comment="需要优先推送")
+        learned = self.weights()
+        self.assertEqual(review["weight_update"]["status"], "updated")
+        self.assertEqual(learned["source"], "role")
+        self.assertAlmostEqual(sum(learned["weights"].values()), 1.0, places=6)
+        self.assertLessEqual(max(abs(learned["weights"][k] - current[k]) for k in current), 0.151)
+        again = self.predict()
+        self.assertGreater(again["score"], original["score"])
+        self.assertEqual(learned["history"][0]["reviewer"], "值班审核")
+        self.assertEqual(self.client.get("/learning/weights").json()["weights"], current)
+        history = self.client.get("/orders", params={"user_id": self.profile["user_id"]}).json()["items"][0]["history"]
+        self.assertEqual(history[0]["result"]["score"], original["score"])
+        self.assertEqual(history[1]["weights"], learned["weights"])
+
+        repeat = self.feedback(again, action="correct", corrected_score=0.9, comment="复核结论一致")
+        self.assertEqual(repeat["weight_update"]["status"], "unchanged")
+        self.assertEqual(self.weights()["weights"], learned["weights"])
+        self.assertEqual(len(self.weights()["history"]), 1)
+
+    def test_confirmation_and_policy_scores_do_not_force_weight_changes(self):
+        res = self.feedback(self.predict(), action="confirm")
+        self.assertEqual(res["weight_update"]["status"], "unchanged")
+        self.order.update(event_id="emergency", level="紧急")
+        res = self.feedback(self.predict(), action="correct", corrected_score=0.2, comment="复核推送")
+        self.assertEqual(res["weight_update"]["status"], "not_applicable")
+        self.assertEqual(self.weights()["source"], "default")

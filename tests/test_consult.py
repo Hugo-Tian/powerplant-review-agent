@@ -121,7 +121,7 @@ class SafetyAndDispatchTests(unittest.TestCase):
         self.assertTrue(all(c["cause"] in C.taxonomy()["causes"] for c in found))
 
 
-ORDER = {"event_id": "T-CONSULT-1", "title": "【模拟】#1机A给水泵振动突增", "level": "一般", "unit_no": "#1",
+ORDER = {"event_id": "T-CONSULT-1", "title": "【模拟】#1机A给水泵振动突增", "level": "普通", "unit_no": "#1",
          "content": "本条为虚构演示工单。#1机A给水泵 X 向振动突然显示 180μm，Y 向 35μm 不变，就地测振正常。"}
 
 

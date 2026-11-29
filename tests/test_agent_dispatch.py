@@ -1,4 +1,4 @@
-"""紧急程度智能体 + 按岗位调查（每个岗位一个 openJiuwen ReActAgent，并行），用本地假 OpenAI 兼容服务端驱动。
+"""工单审核智能体，通过真实 openJiuwen 和本地模拟模型接口检查一次完整审核。
 
 openjiuwen 需要 Python 3.11-3.13；没装时依赖它的用例跳过，纯函数用例照常运行。
 """
@@ -9,12 +9,15 @@ import time
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
+from unittest.mock import patch
 
-from core.agent_dispatch import Trace, aggregate, validate_role_decision
+from core.agent_dispatch import OrderReviewAgent, Trace, aggregate, validate_role_decision
 
 HAS_JW = importlib.util.find_spec("openjiuwen") is not None
 
 if HAS_JW:
+    import httpx
     import threading
 
     import uvicorn
@@ -23,48 +26,41 @@ if HAS_JW:
 
     from core.agent_urgency import validate_urgency
     from core.llm import LLMClient, LLMConfig
+    from core.priority14b import Priority14BAnalyzer
     from demo_api import create_app
-    from tests.test_agent import ScriptedModel
+    from tests.test_agent import ScriptedModel, call
     from tests.test_llm import openai_transport
-    from tests.test_agent_openjiuwen import _free_port
+    from tests.test_agent_openjiuwen import FakeOpenAI, _free_port
 
 ORDER = {"event_id": "T-DISPATCH-1", "title": "【模拟】#1机3号瓦轴振升高",
-         "content": "本条为虚构演示工单。#1机汽轮机3号瓦轴振升高至 90μm，需现场测振。", "level": "一般", "unit_no": "#1"}
+         "content": "本条为虚构演示工单。#1机汽轮机3号瓦轴振升高至 90μm，需现场测振。", "level": "普通",
+         "unit_no": "#1", "defect_status": "present"}
 USERS = [("u-turbine-1", "汽轮机专工", "#1", {"TURBINE": 1.0}), ("u-turbine-2", "汽轮机专工", "#2", {"TURBINE": 1.0}),
          ("u-boiler-1", "锅炉专工", "#1", {"BOILER": 1.0}), ("u-electric-1", "电气专工", "#1", {"GENERATOR": 1.0})]
 
 
-def urgency_script(level, span):
-    return [{"calls": [("get_order", {})]},
-            {"calls": [("submit_urgency", {"level": level, "level_span": span, "immediate": level == "紧急",
-                                           "reason": "轴振升高", "evidence": [{"tool": "get_order", "fact": "原文写明轴振升高"}]})]},
-            {"content": "完成"}]
-
-
-ROLE_SCRIPTS = {
-    "汽轮机专工": [
-        {"calls": [("get_order", {})]},
-        {"calls": [("lookup_component", {})]},
-        {"calls": [("submit_role_decision", {
-            "devices": [{"code": "TURBINE", "span": "汽轮机"}, {"code": "NOT_A_CODE", "span": "汽轮机"},
-                        {"code": "BOILER", "span": "原文没有这句"}],
-            "own_unit": "must", "own_unit_reason": "本机组汽轮机轴系问题",
-            "other_units": "reference", "other_units_reason": "同类设备参考",
-            "evidence": [{"tool": "get_order", "fact": "原文写明汽轮机3号瓦轴振升高"},
-                         {"tool": "search_similar", "fact": "没有调用过"}],
-            "summary": "汽轮机轴系问题"})]},
-        {"content": "完成"}],
-    "锅炉专工": [
-        {"calls": [("get_order", {})]},
-        {"calls": [("submit_role_decision", {
-            "devices": [{"code": "TURBINE", "span": "汽轮机"}], "escalate_level": "紧急", "escalate_span": "不在原文里",
-            "own_unit": "none", "other_units": "none",
-            "evidence": [{"tool": "get_order", "fact": "设备是汽轮机，不属锅炉"}], "summary": "与锅炉无关"})]},
-        {"content": "完成"}],
-    "电气专工": [  # never submits: its people need a human decision (unless the fast path covers them)
-        {"calls": [("get_order", {})]},
-        {"content": "完成"}],
-}
+def review_script(level, span):
+    evidence = {"tool": "get_order", "fact": "汽轮机3号瓦轴振升高"}
+    # 故意漏掉电气岗位：即便没有进原候选名单，系统也必须标出它还需要审核。
+    roles = [
+        {"role": "汽轮机专工", "devices": [{"code": "TURBINE", "span": "汽轮机"},
+                                       {"code": "NOT_A_CODE", "span": "汽轮机"}, {"code": "BOILER", "span": "原文没有这句"}],
+         "own_unit": "must", "own_unit_reason": "本机组汽轮机轴系问题",
+         "other_units": "reference", "other_units_reason": "同类设备参考",
+         "evidence": [evidence, {"tool": "search_similar", "fact": "没有调用过"}], "summary": "汽轮机轴系问题"},
+        {"role": "锅炉专工", "devices": [{"code": "TURBINE", "span": "汽轮机"}],
+         "own_unit": "none", "own_unit_reason": "设备是汽轮机", "other_units": "none", "other_units_reason": "设备是汽轮机",
+         "evidence": [evidence], "summary": "与锅炉无关"},
+    ]
+    decision = {"urgency": {"level": level, "level_span": span, "reason": "轴振升高", "evidence": [evidence]},
+                "roles": roles, "questions": []}
+    return [
+        {"calls": [call(1, "get_order", {})]},
+        {"calls": [call(2, "get_push_policy", {})]},
+        {"calls": [call(3, "role_members", {})]},
+        {"calls": [call(4, "submit_order_review", decision)]},
+        {"content": "完成"},
+    ]
 
 
 if HAS_JW:
@@ -114,50 +110,80 @@ if HAS_JW:
 
 @unittest.skipUnless(HAS_JW, "openjiuwen 未安装（需要 Python 3.11-3.13）")
 class DispatchAgentTests(unittest.TestCase):
-    def dispatch(self, urgency, after=None, analysis=None):
-        """Run urgency + role dispatch on ORDER; ``after(client)`` runs follow-up calls in the same app;
-        ``analysis``: answer of the order-understanding call (default: that call fails)."""
-        with FakeAgentsOpenAI(dict(ROLE_SCRIPTS, urgency=urgency)) as fake, TemporaryDirectory() as tmp:
+    def dispatch(self, script, after=None, analysis=None, expected_sessions=1, priority_analyzer=None):
+        with FakeOpenAI(script) as fake, TemporaryDirectory() as tmp:
             cfg = LLMConfig("openai", "k", "deepseek-flash", f"http://127.0.0.1:{fake.port}/v1")
             transport = openai_transport(analysis, []) if analysis else ScriptedModel([]).transport()
-            app = create_app(Path(tmp) / "t.sqlite3", llm_config=cfg, llm_client=LLMClient(cfg, transport))
+            app = create_app(Path(tmp) / "t.sqlite3", llm_config=cfg, llm_client=LLMClient(cfg, transport),
+                             priority_analyzer=priority_analyzer)
             with TestClient(app) as c:
                 for uid, role, unit, devices in USERS:
                     c.post("/users", json={"user_id": uid, "role": role, "responsible_units": [unit],
                                            "device_interests": devices})
-                    c.post("/predict", json={"order": ORDER, "user_id": uid}).raise_for_status()
+                    if uid != "u-turbine-2":
+                        c.post("/predict", json={"order": ORDER, "user_id": uid}).raise_for_status()
                 run = c.post(f"/orders/{ORDER['event_id']}/dispatch-review").json()
                 stored = c.get(f"/orders/{ORDER['event_id']}/dispatch-review").json()
                 urg = c.get(f"/orders/{ORDER['event_id']}/urgency").json()
+                review_calls = len(fake.requests)
                 extra = after(c) if after else None
         self.assertEqual(stored["run_id"], run["run_id"])
-        self.assertEqual(fake.requests[0], "urgency")  # 先定紧急程度
-        self.assertEqual(set(fake.requests), set(ROLE_SCRIPTS) | {"urgency"})  # 每个岗位一个智能体
+        starts = [body for body in fake.requests if not any(m["role"] == "assistant" for m in body["messages"])]
+        self.assertEqual(len(starts), expected_sessions, "一个工单的岗位和风险复核共用一个调查会话")
+        self.assertEqual(len(fake.requests), review_calls, "人工确认或取回记录不应再调用模型")
+        self.assertEqual(run["usage"].get("calls", 0), review_calls)
         return run, urg, extra
 
-    def test_urgency_first_then_roles_in_parallel(self):
-        run, urg, _ = self.dispatch(urgency_script("重要", "轴振升高至 90μm"))
-        self.assertEqual((urg["level"], urg["raised"]), ("重要", True))
-        self.assertEqual(run["level"], "一般")  # 推送按等级复核（本测试中大模型理解不可用，即填报等级）
+    def test_local_emergency_conflict_holds_own_unit_scope_for_duty(self):
+        evidence = "轴振升高至 90μm"
+        suggestion = {"suggested_priority": "紧急", "evidence": evidence}
+        payload = {"choices": [{"message": {"content": json.dumps({"priority_review": suggestion})}}]}
+        local = Priority14BAnalyzer("http://127.0.0.1:8015/v1",
+                                    transport=httpx.MockTransport(lambda _: httpx.Response(200, json=payload)))
+
+        for accept in (False, True):
+            with self.subTest(accept=accept):
+                def resolve(client):
+                    overview = client.get("/dispatch/overview").raise_for_status().json()
+                    decision = client.post(f"/orders/{ORDER['event_id']}/emergency-confirm",
+                                           json={"confirmed": accept, "reviewer": "值班长"})
+                    return overview, decision
+
+                run, _, (overview, decision) = self.dispatch(review_script("高", evidence), after=resolve,
+                                                             priority_analyzer=local)
+                self.assertEqual(run["level"], "普通")
+                self.assertFalse(run["fast_path"]["triggered"])
+                self.assertEqual(run["suspected_emergency"]["status"], "pending")
+                self.assertFalse(run["suspected_emergency"]["by_urgency_agent"])
+                self.assertEqual(overview["suspected"][0]["local_priority_suggestion"], suggestion)
+                self.assertTrue(run["requires_human"])
+                people = {item["user_id"]: item["decision"] for item in run["people"]}
+                self.assertIsNone(people["u-boiler-1"])
+                self.assertEqual(people["u-turbine-1"], "must")
+                self.assertEqual(people["u-turbine-2"], "reference")
+                reviewed = decision.raise_for_status().json()
+                boiler = next(p for p in reviewed["people"] if p["user_id"] == "u-boiler-1")
+                self.assertEqual(boiler["decision"], "must" if accept else "none")
+                self.assertEqual(reviewed["level"], "紧急" if accept else "普通")
+
+    def test_one_investigation_reviews_risk_and_all_registered_roles(self):
+        run, urg, _ = self.dispatch(review_script("高", "轴振升高至 90μm"))
+        self.assertEqual((urg["level"], urg["raised"]), ("高", True))
+        self.assertEqual(run["level"], "普通")  # 推送按等级复核（本测试中大模型理解不可用，即填报等级）
         self.assertFalse(run["suspected_emergency"]["flag"])
-        # token 用量：假服务每次返回 10 输入 / 5 输出；按模型调用次数累加，岗位合计等于各岗位之和
-        roles_usage = [r["usage"] for r in run["roles"].values()]
-        self.assertEqual(run["usage"]["calls"], sum(u["calls"] for u in roles_usage))
+        # 整张工单的模型用量只统计一次，每次响应记录 10 个输入和 5 个输出 token。
         self.assertEqual(run["usage"]["input_tokens"], 10 * run["usage"]["calls"])
         self.assertEqual(run["usage"]["output_tokens"], 5 * run["usage"]["calls"])
-        self.assertEqual(urg["usage"]["input_tokens"], 10 * urg["usage"]["calls"])
-        self.assertGreater(urg["usage"]["calls"], 0)
         self.assertEqual(run["status"], "partial", run.get("error"))  # 电气岗位没有提交
         turbine = run["roles"]["汽轮机专工"]["result"]
         self.assertEqual([d["code"] for d in turbine["devices"]], ["TURBINE"])  # 词表外代码、原文找不到的都丢弃
         self.assertEqual([e["tool"] for e in turbine["evidence"]], ["get_order"])  # 没调用过的工具不算证据
-        boiler = run["roles"]["锅炉专工"]["result"]
-        self.assertIsNone(boiler["escalation"])  # 上报等级没有原文依据，不采纳
         self.assertFalse(run["fast_path"]["triggered"])
         people = {p["user_id"]: p for p in run["people"]}
         self.assertEqual(people["u-turbine-1"]["decision"], "must")
         self.assertEqual(people["u-turbine-2"]["relation"], "other_units")
         self.assertEqual(people["u-turbine-2"]["decision"], "reference")
+        self.assertIn("u-turbine-2", [p["user_id"] for p in run["missed"]])
         self.assertEqual(people["u-boiler-1"]["decision"], "none")
         self.assertIsNone(people["u-electric-1"]["decision"])
         self.assertEqual([p["user_id"] for p in run["needs_human"]], ["u-electric-1"])
@@ -166,13 +192,13 @@ class DispatchAgentTests(unittest.TestCase):
         self.assertEqual({p["user_id"] for p in run["extra"]}, {"u-boiler-1"} & pushed_now)
 
     def test_failed_state_goes_to_duty_confirmation(self):
-        analysis = {"tags": [], "new_terms": [], "level_review": {"suggested_level": "一般", "reason": "", "evidence": "",
+        analysis = {"tags": [], "new_terms": [], "level_review": {"suggested_level": "普通", "reason": "", "evidence": "",
                                                                   "confidence": 0.5},
                     "states": [{"object": "汽轮机", "severity": "failed", "span": "轴振升高至 90μm"}]}
-        run, urg, overview = self.dispatch(urgency_script("重要", "轴振升高至 90μm"), analysis=analysis,
+        run, urg, overview = self.dispatch(review_script("高", "轴振升高至 90μm"), analysis=analysis,
                                            after=lambda c: c.get("/dispatch/overview").json())
-        self.assertEqual(urg["level"], "重要")  # 紧急程度智能体没判紧急
-        self.assertEqual(run["level"], "一般")
+        self.assertEqual(urg["level"], "高")
+        self.assertEqual(run["level"], "普通")
         self.assertEqual(run["suspected_emergency"]["status"], "pending")  # 但工单理解判为失效：转值班人员确认
         self.assertEqual(run["suspected_emergency"]["by_states"], analysis["states"])
         self.assertFalse(run["fast_path"]["triggered"])
@@ -184,7 +210,7 @@ class DispatchAgentTests(unittest.TestCase):
             ok = c.post(f"/orders/{ORDER['event_id']}/emergency-confirm", json={"confirmed": True, "reviewer": "值班长"}).json()
             again = c.post(f"/orders/{ORDER['event_id']}/emergency-confirm", json={"confirmed": False, "reviewer": "x"})
             return ok, again.status_code, before, c.get("/dispatch/overview").json()
-        run, urg, (confirmed, again, before, after) = self.dispatch(urgency_script("紧急", "需现场测振"), after=confirm)
+        run, urg, (confirmed, again, before, after) = self.dispatch(review_script("紧急", "需现场测振"), after=confirm)
         # 值班台：确认前在“待确认”里，确认后进入“快速通道记录”和“已处理”
         self.assertEqual([s["event_id"] for s in before["suspected"]], [ORDER["event_id"]])
         self.assertEqual(before["suspected"][0]["urgency_span"], "需现场测振")
@@ -195,8 +221,8 @@ class DispatchAgentTests(unittest.TestCase):
         self.assertEqual([(d["status"], d["reviewer"]) for d in after["decided"]], [("confirmed", "值班长")])
         self.assertEqual(after["todo"], 0)
         self.assertEqual(urg["level"], "紧急")
-        # 只有紧急程度智能体判紧急：疑似紧急，不自动推给所有人
-        self.assertEqual(run["level"], "一般")
+        # 只有审核智能体判紧急：疑似紧急，不自动推给所有人
+        self.assertEqual(run["level"], "普通")
         self.assertEqual(run["suspected_emergency"]["status"], "pending")
         self.assertEqual(set(run["suspected_emergency"]["would_notify"]), {"u-turbine-1", "u-boiler-1", "u-electric-1"})
         self.assertFalse(run["fast_path"]["triggered"])
@@ -206,15 +232,38 @@ class DispatchAgentTests(unittest.TestCase):
         self.assertEqual(confirmed["suspected_emergency"]["status"], "confirmed")
         self.assertTrue(confirmed["fast_path"]["triggered"])
         people = {p["user_id"]: p for p in confirmed["people"]}
-        self.assertEqual(people["u-boiler-1"]["decision"], "must")  # 岗位代理说不推，规程要求本机组紧急须知晓
+        self.assertEqual(people["u-boiler-1"]["decision"], "must")  # 审核建议不推，规程要求本机组紧急须知晓
         self.assertTrue(people["u-boiler-1"]["by_policy"])
-        self.assertEqual(people["u-electric-1"]["decision"], "must")  # 岗位代理没给结论也覆盖
+        self.assertEqual(people["u-electric-1"]["decision"], "must")  # 未给出岗位结论也覆盖
         self.assertEqual(people["u-turbine-2"]["decision"], "reference")  # 其他机组不受快速通道影响
         self.assertEqual(confirmed["needs_human"], [])
         self.assertEqual(again, 409)  # 已处理过，不能重复确认
 
 
 class DispatchPureTests(unittest.TestCase):
+    def test_local_emergency_signal_requires_verbatim_evidence(self):
+        users = [{"user_id": "boiler", "role": "锅炉专工", "responsible_units": ["#1"],
+                  "current_score": 0.2, "currently_pushed": False}]
+        agent = OrderReviewAgent(SimpleNamespace(model="test"))
+        prediction = {"inference_mode": "rule_tfidf_priority_14b", "effective_level": "普通",
+                      "defect_review": {"status": "present"}}
+
+        def submit(_, trace, query):
+            evidence = [{"tool": "get_order", "fact": "报告轴振升高"}]
+            trace.decision = {"urgency": {"level": "普通", "evidence": evidence},
+                              "roles": [{"role": "锅炉专工", "own_unit": "none", "other_units": "none",
+                                         "evidence": evidence}]}
+
+        with (patch("core.agent_dispatch.build_agent"), patch("core.agent_dispatch.wrap_tools"),
+              patch("core.agent_dispatch._run_coro"),
+              patch("core.agent_dispatch.invoke_traced", new=submit)):
+            for quote, pending in (("不存在的引文", False), ("轴振升高至 90μm", True)):
+                with self.subTest(quote=quote):
+                    result = agent.run(ORDER, {**prediction, "priority_review": {
+                        "suggested_priority": "紧急", "evidence": quote}}, users, list, list)
+                    self.assertEqual(result["suspected_emergency"]["flag"], pending)
+                    self.assertEqual(result["people"][0]["decision"], None if pending else "none")
+
     def test_usage_accounting(self):
         from core import usage
         acc = usage.add_openai(usage.empty(), {"prompt_tokens": 100, "completion_tokens": 20, "prompt_cache_hit_tokens": 60})
@@ -233,14 +282,14 @@ class DispatchPureTests(unittest.TestCase):
         self.assertEqual(usage.add_jiuwen(usage.empty(), None)["calls"], 1)  # 没有用量信息也计一次调用
 
     def test_validate_and_aggregate(self):
-        order = {"event_id": "x", "title": "#2机给水泵振动", "content": "给水泵轴承振动大", "level": "一般", "unit_no": "#2"}
+        order = {"event_id": "x", "title": "#2机给水泵振动", "content": "给水泵轴承振动大", "level": "普通", "unit_no": "#2"}
         t = Trace("锅炉专工")
-        t.used, t.outputs = {"get_order"}, {"get_order": '{"level": "一般", "score": 0.66}'}
-        res = validate_role_decision({"devices": [{"code": "FWP", "span": "给水泵"}], "escalate_level": "重要",
+        t.used, t.outputs = {"get_order"}, {"get_order": '{"level": "普通", "score": 0.66}'}
+        res = validate_role_decision({"devices": [{"code": "FWP", "span": "给水泵"}], "escalate_level": "高",
                                       "escalate_span": "振动大", "own_unit": "must", "other_units": "maybe",
                                       "evidence": [{"tool": "get_order", "fact": "系统分 0.66，另有 0.93"}]},
                                      t, order, {"FWP": "给水泵"})
-        self.assertEqual(res["escalation"], {"level": "重要", "span": "振动大"})
+        self.assertEqual(res["escalation"], {"level": "高", "span": "振动大"})
         self.assertIsNone(res["decisions"]["other_units"]["decision"])  # 无效的档位需人工判断
         self.assertEqual(res["evidence"][0]["unverified"], ["0.93"])
         users = [{"user_id": "a", "role": "锅炉专工", "responsible_units": ["#2"], "current_score": 0.3, "currently_pushed": False},
@@ -257,10 +306,10 @@ class DispatchPureTests(unittest.TestCase):
 
     @unittest.skipUnless(HAS_JW, "openjiuwen 未安装")
     def test_urgency_never_lowers_and_needs_a_quote(self):
-        order = {"event_id": "y", "title": "#1炉汽包水位低", "content": "水位继续下降，接近保护动作值", "level": "重要"}
+        order = {"event_id": "y", "title": "#1炉汽包水位低", "content": "水位继续下降，接近保护动作值", "level": "高"}
         t = Trace("紧急程度")
-        self.assertEqual(validate_urgency({"level": "一般", "evidence": []}, t, order)["level"], "重要")
-        self.assertEqual(validate_urgency({"level": "紧急", "level_span": "已经跳闸", "evidence": []}, t, order)["level"], "重要")
+        self.assertEqual(validate_urgency({"level": "普通", "evidence": []}, t, order)["level"], "高")
+        self.assertEqual(validate_urgency({"level": "紧急", "level_span": "已经跳闸", "evidence": []}, t, order)["level"], "高")
         ok = validate_urgency({"level": "紧急", "level_span": "接近保护动作值", "evidence": []}, t, order)
         self.assertEqual((ok["level"], ok["raised"], ok["immediate"]), ("紧急", True, True))
 

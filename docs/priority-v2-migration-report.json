@@ -1,0 +1,48 @@
+[
+  {
+    "database": "demo.sqlite3",
+    "counts": {
+      "orders": 321,
+      "predictions": 2369,
+      "feedback": 260
+    },
+    "priorities": [
+      {
+        "level": "普通",
+        "count": 227
+      },
+      {
+        "level": "紧急",
+        "count": 31
+      },
+      {
+        "level": "高",
+        "count": 63
+      }
+    ],
+    "integrity": "ok"
+  },
+  {
+    "database": "demo_showcase.sqlite3",
+    "counts": {
+      "orders": 341,
+      "predictions": 2429,
+      "feedback": 260
+    },
+    "priorities": [
+      {
+        "level": "普通",
+        "count": 244
+      },
+      {
+        "level": "紧急",
+        "count": 33
+      },
+      {
+        "level": "高",
+        "count": 64
+      }
+    ],
+    "integrity": "ok"
+  }
+]
