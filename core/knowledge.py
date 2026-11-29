@@ -13,6 +13,7 @@ from pathlib import Path
 from core.policy import NAMES, ROLE_RULES
 
 KB_PATH = Path(__file__).resolve().parents[1] / "data/knowledge/components.json"
+LOCATION_SUFFIXES = ("厂房", "房", "区域", "平台", "附近", "旁", "上方", "下方", "周围", "检修平台", "通道", "门口")
 
 
 @lru_cache(maxsize=1)
@@ -29,6 +30,25 @@ def names_of(entry: dict) -> list[str]:
 def rule_synonyms() -> list[tuple[str, str]]:
     """(name, device code) for every rule-safe name."""
     return [(n, c["code"]) for c in components() if c.get("rule_safe") for n in names_of(c)]
+
+
+def direct_rule_synonyms() -> dict[str, str]:
+    """Approved component names that can supply device evidence on their own."""
+    return {name: c["code"] for c in components() if c.get("rule_safe") and c.get("rule_direct")
+            for name in names_of(c)}
+
+
+def location_only(words: list[str], text: str) -> bool:
+    """Check whether every mention of the given names is used as a location."""
+    seen = False
+    for word in words:
+        pos = text.find(word)
+        while pos >= 0:
+            seen = True
+            if not text.startswith(LOCATION_SUFFIXES, pos + len(word)):
+                return False
+            pos = text.find(word, pos + 1)
+    return seen
 
 
 def responsible_roles(code: str) -> dict:

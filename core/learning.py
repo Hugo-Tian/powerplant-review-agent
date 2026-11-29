@@ -1,6 +1,4 @@
-"""Learning from human feedback (step 5). Nothing here changes the live system by
-itself: every function returns *suggestions*; the API applies them only after a
-person approves.
+"""Pure weight calibration, review metrics and profile suggestions.
 
 * fit_weights      – refit the four dimension weights from reviewed predictions
 * profile_suggestions – turn repeated human corrections into per-user interest
@@ -10,10 +8,14 @@ person approves.
 from __future__ import annotations
 
 from collections import defaultdict
+from math import isclose
 from typing import Optional
 
 DIMENSIONS = ("device_type", "behavior", "role", "manufacturer")
 MIN_SAMPLES = 10
+FEEDBACK_MAX_DRIFT = 0.15
+FEEDBACK_PRIOR_STRENGTH = 1.5
+CONFIRMATION_WEIGHT = 0.25
 
 
 def human_score(sample: dict) -> float:
@@ -40,39 +42,73 @@ def _predict(breakdown: dict, w: dict) -> float:
     return min(1.0, sum(breakdown.get(d, 0.0) * w[d] for d in DIMENSIONS))
 
 
-def fit_weights(samples: list[dict], current: dict) -> dict:
-    """Constrained least squares: w >= 0, sum(w) = 1, each w <= 0.7.
-
-    Emergency-floor results are excluded (their score is fixed at >= 0.75, so the
-    weights do not explain it). Returns suggested weights and before/after MAE.
-    """
-    rows = [s for s in samples if s["result"].get("push_type") != "emergency"
-            and (s["result"].get("effective_level") or s["order"].get("level")) != "紧急"]
-    if len(rows) < MIN_SAMPLES:
-        return {"status": "insufficient", "samples": len(rows), "required": MIN_SAMPLES,
-                "current": current}
+def _fit(rows: list[dict], current: dict, *, anchor: Optional[dict] = None) -> dict:
     import numpy as np
     from scipy.optimize import minimize
 
     X = np.array([[s["result"]["breakdown"].get(d, 0.0) for d in DIMENSIONS] for s in rows])
     y = np.array([human_score(s) for s in rows])
-    w0 = np.array([current[d] for d in DIMENSIONS])
+    prior = np.array([(anchor or current)[d] for d in DIMENSIONS])
+    bounds = ([(max(0.0, v - FEEDBACK_MAX_DRIFT), min(1.0, v + FEEDBACK_MAX_DRIFT)) for v in prior]
+              if anchor is not None else [(0.0, 0.7)] * len(DIMENSIONS))
+    importance = np.array([CONFIRMATION_WEIGHT if anchor is not None and s["feedback"]["action"] == "confirm"
+                           else 1.0 for s in rows])
 
     def loss(w):
-        return float(np.mean((X @ w - y) ** 2))
+        error = float(np.dot(importance, (X @ w - y) ** 2) / len(rows))
+        return error + (FEEDBACK_PRIOR_STRENGTH * float(np.sum((w - prior) ** 2)) if anchor is not None else 0.0)
 
-    res = minimize(loss, w0, method="SLSQP", bounds=[(0.0, 0.7)] * 4,
-                   constraints=[{"type": "eq", "fun": lambda w: w.sum() - 1.0}])
-    w = np.clip(res.x, 0, None)
-    w = w / w.sum()
-    suggested = {d: round(float(v), 4) for d, v in zip(DIMENSIONS, w)}
-    # keep sum exactly 1 after rounding
-    suggested[DIMENSIONS[0]] = round(1 - sum(suggested[d] for d in DIMENSIONS[1:]), 4)
-    mae = lambda weights: float(np.mean([abs(_predict(s["result"]["breakdown"], weights) - human_score(s))  # noqa: E731
-                                         for s in rows]))
+    res = minimize(loss, prior, method="SLSQP", bounds=bounds,
+                   constraints=[{"type": "eq", "fun": lambda w: w.sum() - 1.0}],
+                   options={"ftol": 1e-10})
+    if not res.success:
+        return current
+    suggested = {d: round(float(v), 4) for d, v in zip(DIMENSIONS, res.x)}
+    largest = max(suggested, key=suggested.get)
+    suggested[largest] = round(1.0 - sum(v for d, v in suggested.items() if d != largest), 4)
+    return suggested
+
+
+def fit_weights(samples: list[dict], current: dict) -> dict:
+    """Fit manual suggestions from reviewed predictions, excluding emergency scores."""
+    rows = [s for s in samples if s["result"].get("push_type") != "emergency"
+            and (s["result"].get("effective_level") or s["order"].get("level")) != "紧急"]
+    if len(rows) < MIN_SAMPLES:
+        return {"status": "insufficient", "samples": len(rows), "required": MIN_SAMPLES,
+                "current": current}
+    suggested = _fit(rows, current)
+
+    def mae(weights):
+        return sum(abs(_predict(s["result"]["breakdown"], weights) - human_score(s))
+                   for s in rows) / len(rows)
+
     return {"status": "ok", "samples": len(rows), "current": current, "suggested": suggested,
             "mae_current": round(mae(current), 4), "mae_suggested": round(mae(suggested), 4),
             "note": "样本内拟合结果，样本少时可能过拟合；已排除紧急保底工单。"}
+
+
+def weight_feedback_is_eligible(sample: dict) -> bool:
+    """Only use verdicts about scores the four weights actually produced."""
+    result, feedback = sample["result"], sample["feedback"]
+    if ((feedback["action"] == "correct" and feedback.get("corrected_score") is None)
+            or feedback.get("corrected_push_type") == "emergency"
+            or result.get("push_type") == "emergency"
+            or (result.get("effective_level") or sample["order"].get("level")) == "紧急"
+            or (result.get("defect_review") or {}).get("status") == "absent"
+            or any(reason.startswith("岗位规程：") for reason in result.get("push_reasons", []))):
+        return False
+    breakdown, weights = result.get("breakdown") or {}, sample.get("weights") or {}
+    return (all(d in breakdown and d in weights for d in DIMENSIONS)
+            and isclose(_predict(breakdown, weights), float(result["score"]), rel_tol=0, abs_tol=0.000051))
+
+
+def calibrate_feedback_weights(samples: list[dict], current: dict, anchor: dict) -> tuple[dict, int]:
+    """Fit one latest verdict per recipient and order around the last manually set weights."""
+    latest = {}
+    for sample in sorted(samples, key=lambda s: s["feedback_sequence"]):
+        latest[(sample["result"]["user_id"], sample["order"]["event_id"])] = sample
+    rows = [s for s in latest.values() if weight_feedback_is_eligible(s)]
+    return (_fit(rows, current, anchor=anchor) if rows else current), len(rows)
 
 
 def profile_suggestions(samples: list[dict], *, min_evidence: int = 2,

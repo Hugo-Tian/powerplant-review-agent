@@ -24,7 +24,7 @@ from core.agent_openjiuwen import _api_base, _jw_provider, _run_coro, available,
 from core.nlp import DEVICE_TYPE_DICT
 
 AGENT_VERSION = "review-team-v3-openjiuwen"
-LEVELS = ["建议", "一般", "重要", "紧急"]
+LEVELS = ["普通", "高", "紧急"]
 DEVICE_NAMES: dict[str, str] = {}
 for _word, _code in DEVICE_TYPE_DICT.items():
     DEVICE_NAMES.setdefault(_code, _word)

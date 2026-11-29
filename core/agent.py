@@ -42,6 +42,7 @@ SYSTEM_PROMPT = f"""你是火电厂运维工单推送系统的“审核助手”
 
 结论要求（调用 submit_conclusion）：
 - recommendation：push（建议推送，建议分 ≥ 0.5）/ no_push（建议不推送，建议分 < 0.5）/ needs_human（证据不足或相互矛盾）。
+- 优先级仅为普通、高、紧急；正常表示无缺陷，不是优先级。信息不足应需人工判断；无缺陷不作维修推送。
 - 紧急等级工单系统有 0.75 保底，一般不要建议不推送，除非证据非常明确。
 - evidence：每条写明来自哪个工具（tool）和具体事实（fact），只引用本次真正调用过的工具。
 - summary 不超过 120 个汉字，写给审核人看。"""
@@ -65,7 +66,7 @@ TOOLS = [
          "required": ["tag_code"]}},
     {"name": "what_if", "description": "试算：假设改变等级、某些兴趣值或权重，这条工单的分数会变成多少。只计算，不保存。",
      "parameters": {"type": "object", "properties": {
-         "level": {"type": "string", "enum": ["建议", "一般", "重要", "紧急"]},
+         "level": {"type": "string", "enum": ["普通", "高", "紧急"]},
          "interest_overrides": {"type": "object", "description": "标签代码 → 假设的兴趣值 0-1，例如 {\"TURBINE\": 0.2}",
                                 "additionalProperties": {"type": "number"}},
          "weights": {"type": "object", "description": "假设的四维权重，会自动归一化",

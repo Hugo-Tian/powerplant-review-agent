@@ -20,7 +20,7 @@ from typing import Iterable, Optional
 from core.inference import PushPredictor, WorkOrder
 from core.llm import LEVELS, PROMPT_VERSION, SYSTEM_PROMPT, build_user_prompt
 
-FORMAT_VERSION = "finetune-v1"
+FORMAT_VERSION = "finetune-v2-defect-priority"
 SIMULATED_REVIEWERS = {"模拟审核（规则）"}
 SYNTHETIC_PREFIXES = ("SYNTH-", "HARD-", "HOLD", "SA-", "SB-", "SC-", "BR-")
 PUSH_THRESHOLD = 0.5  # 与工作台“目前推送”一致：score >= 0.5
@@ -63,21 +63,18 @@ def analysis_target(result: dict, level: str, *, rejected_terms: set, duty: Opti
             human.append(f"删除被驳回的新词：{n['term']}")
             continue
         terms.append({"term": n["term"], "category": n["category"], "span": n.get("span") or n["term"]})
-    r = a.get("level_review")
-    review = ({"suggested_level": r["to_level"], "reason": r.get("reason", ""), "evidence": r.get("evidence", ""),
-               "confidence": round(float(r.get("confidence", 0.5)), 2)} if r else
-              {"suggested_level": level, "reason": "原文没有明确的安全或停机风险证据，维持当前等级。", "evidence": "",
-               "confidence": 0.6})
-    if duty and duty.get("status") == "confirmed" and review["suggested_level"] != "紧急":
-        review = {"suggested_level": "紧急", "reason": "值班人员确认为紧急。" + (duty.get("comment") or ""),
-                  "evidence": duty.get("span") or review["evidence"], "confidence": 0.9}
-        human.append("值班人员确认紧急")
-    states = [{k: s[k] for k in ("object", "severity", "span")} for s in a.get("states") or []]
-    return {"tags": tags, "new_terms": terms, "level_review": review, "states": states}, human
+    defect = dict(a.get('defect_review') or {'status':'unknown','reason':'历史记录未标注缺陷状态','evidence':''})
+    priority = dict(a.get('priority_review') or {'suggested_priority':None,'reason':'历史记录缺少新版优先级标注','evidence':''})
+    if duty and duty.get('status') == 'confirmed':
+        defect = {'status':'present','reason':'值班人员确认紧急缺陷','evidence':duty.get('span') or ''}
+        priority = {'suggested_priority':'紧急','reason':'值班人员确认紧急。'+(duty.get('comment') or ''),'evidence':duty.get('span') or ''}
+        human.append('值班人员确认紧急')
+    states = [{k: state[k] for k in ('object','severity','span')} for state in a.get('states') or []]
+    return {'tags':tags,'new_terms':terms,'defect_review':defect,'priority_review':priority,'states':states}, human
 
 
 def analysis_sample(order: dict, result: dict, *, rejected_terms: set, duty: Optional[dict], val_ratio: float) -> Optional[dict]:
-    if (result.get("analysis") or {}).get("status") != "ok" or order.get("level") not in LEVELS:
+    if (result.get("analysis") or {}).get("status") != "ok" or order.get("level") not in [*LEVELS, None]:
         return None
     target, human = analysis_target(result, order["level"], rejected_terms=rejected_terms, duty=duty)
     if duty and duty.get("span") and duty["span"] not in order_text(order):
@@ -132,10 +129,14 @@ def check_sample(s: dict) -> list[str]:
         return problems + ["assistant 不是 JSON"]
     task = (s.get("meta") or {}).get("task")
     if task == "order_analysis":
-        if set(out) != {"tags", "new_terms", "states", "level_review"}:
+        if set(out) != {"tags", "new_terms", "states", "defect_review", "priority_review"}:
             problems.append("order_analysis 字段不对")
-        elif out["level_review"].get("suggested_level") not in LEVELS:
-            problems.append("suggested_level 不在等级表中")
+        elif out['defect_review'].get('status') not in ('present','absent','unknown'):
+            problems.append('defect status 无效')
+        elif out['priority_review'].get('suggested_priority') not in [*LEVELS, None]:
+            problems.append('priority 无效')
+        elif out['defect_review']['status'] != 'present' and out['priority_review']['suggested_priority'] is not None:
+            problems.append('无缺陷或未知不能有处理优先级')
     elif task == "push_review":
         if not isinstance(out.get("push"), bool) or not 0 <= float(out.get("score", -1)) <= 1:
             problems.append("push_review 的 push / score 不对")

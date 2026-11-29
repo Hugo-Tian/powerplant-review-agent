@@ -7,6 +7,8 @@ import logging
 from dataclasses import dataclass, field, asdict
 from typing import Optional
 
+from core.knowledge import LOCATION_SUFFIXES, direct_rule_synonyms, location_only
+
 logger = logging.getLogger(__name__)
 
 try:
@@ -95,11 +97,17 @@ FAULT_TYPE_DICT: dict[str, str] = {
     "振动超标": "FAULT_VIBRATION", "振动异常": "FAULT_VIBRATION", "振动大": "FAULT_VIBRATION",
     "温度高": "FAULT_OVERTEMP", "油温高": "FAULT_OVERTEMP", "超温": "FAULT_OVERTEMP",
     "泄漏": "FAULT_LEAKAGE", "漏油": "FAULT_LEAKAGE", "漏水": "FAULT_LEAKAGE",
+    "漏浆": "FAULT_LEAKAGE", "滴水": "FAULT_LEAKAGE", "漏汽": "FAULT_LEAKAGE",
+    "漏气": "FAULT_LEAKAGE", "渗漏": "FAULT_LEAKAGE", "渗水": "FAULT_LEAKAGE",
+    "漏煤": "FAULT_LEAKAGE", "内漏": "FAULT_LEAKAGE",
     "堵塞": "FAULT_BLOCKAGE", "堵管": "FAULT_BLOCKAGE",
     "差压高": "FAULT_DIFF_PRESSURE",
     "控制故障": "FAULT_CONTROL", "通讯中断": "FAULT_CONTROL", "卡件故障": "FAULT_CONTROL",
     "电气异常": "FAULT_ELECTRICAL", "电流不平衡": "FAULT_ELECTRICAL",
-    "参数异常": "FAULT_PARAMETER",
+    "参数异常": "FAULT_PARAMETER", "测点不准": "FAULT_PARAMETER", "指示不准": "FAULT_PARAMETER",
+    "显示不准": "FAULT_PARAMETER", "测点偏差大": "FAULT_PARAMETER", "流量偏差大": "FAULT_PARAMETER",
+    "水位偏差大": "FAULT_PARAMETER", "PH值不准": "FAULT_PARAMETER", "PH计不准": "FAULT_PARAMETER",
+    "pH值不准": "FAULT_PARAMETER", "pH计不准": "FAULT_PARAMETER",
     "胀差": "FAULT_DIFF_EXP", "胀差大": "FAULT_DIFF_EXP",
 }
 
@@ -120,6 +128,90 @@ KKS_PATTERN = re.compile(r"\b([A-Z]{1,4}[-_]?[A-Z0-9]{2,8}(?:[-_][A-Z0-9]{1,5})?
 MODEL_PATTERN = re.compile(r"\b([A-Z]{1,6}[-]?\d{2,6}(?:[./\-]\d+){0,3})\b")
 
 
+_MISSING_TRAVEL_SIGNAL = r"(?:无|没有|未收到|未返回)[开关]到位(?:反馈|信号)"
+_ABNORMAL_FEEDBACK = r"反馈(?:量|值|频率|信号)?(?:频繁|反复|突然|持续)?(?:跳变|突降|突升|波动(?:过大|偏大|大))"
+_INSTRUMENT_EVIDENCE = re.compile(
+    r"(?i:ph)(?:计(?:测点)?(?:显示)?(?:不准|故障|损坏)|值(?:测点|指示|显示)?不准)"
+    rf"|(?:调门|调节阀)(?:阀位|开度|位置)?{_ABNORMAL_FEEDBACK}"
+    r"|[开关]到位(?:限位器|行程开关)(?:故障|损坏|失灵)"
+    rf"|{_MISSING_TRAVEL_SIGNAL}"
+)
+_DIRECT_DEVICE_ALIASES = direct_rule_synonyms()
+_AUX_TRANSFORMER_ALIASES = {word for word, code in _DIRECT_DEVICE_ALIASES.items() if code == "AUX_TRANSFORMER"}
+_AUX_TRANSFORMER_PATTERN = re.compile(
+    "|".join(map(re.escape, sorted(_AUX_TRANSFORMER_ALIASES, key=len, reverse=True))) or r"(?!)"
+)
+
+CONTEXTUAL_FAULT_PATTERNS: dict[str, re.Pattern[str]] = {
+    "FAULT_ELECTRICAL": re.compile(
+        r"(?:控制|电源|保护|开关|合闸|跳闸|二次)?回路(?:发生|出现)?断线"
+        r"|(?:断路器|开关|空开)(?:[ \t]*[A-Z0-9-]{1,12})?(?:出现|发生|运行中)?"
+        r"(?:经常|反复|频繁|异常|突然)?"
+        r"(?:跳闸|合不上|无法合闸|合闸失败|(?:一合闸?|合上|合闸)后?"
+        r"(?:就|即|立即)(?:跳闸|跳(?=[，,。；;！？!?\s]|$)))"
+        r"|(?:电机|绕组|电缆|线路)(?:对地)?绝缘(?:不合格|偏低|低于(?:标准|要求)|低(?=[，,。；;！？!?\s]|$))",
+        re.IGNORECASE,
+    ),
+    "FAULT_CONTROL": re.compile(
+        _MISSING_TRAVEL_SIGNAL +
+        r"|[开关]到位(?:限位器|反馈|信号)(?:故障|丢失|中断|不返回)"
+        r"|保护信号(?:(?:无法|不能)复归|复归不掉)"
+    ),
+    "FAULT_PARAMETER": re.compile(
+        _ABNORMAL_FEEDBACK +
+        r"|油位(?:读数|指示|显示)?(?:偏低|过低|低低|低于(?:允许|运行|保护)?(?:下限|限值)|低(?![限频压]))(?:报警)?"
+        r"|(?:测点|变送器)(?:[ \t]*\d{1,3})?(?:显示|出现)?"
+        r"(?:损坏|坏点|坏(?=[，,。；;！？!?\s]|$))"
+        r"|(?:温度|流量|压力|液位|水位|油位|料位)(?:[ \t]*\d{1,3})?(?:显示|出现)?坏点"
+    ),
+    "FAULT_VIBRATION": re.compile(
+        r"(?:振动(?:幅度|值)?|振幅|轴振)"
+        r"(?:偏大|过大|明显增大|超限|偏高|过高|大于(?:允许|运行|保护)?(?:限值|上限)|大(?!于))"
+    ),
+}
+DIRECT_FAULT_CODES = frozenset({"FAULT_LEAKAGE", *CONTEXTUAL_FAULT_PATTERNS})
+_NEGATED_FAULT_PREFIX = re.compile(
+    r"(?:未(?:见|发现|观察到|发生|出现|检测到)|没有(?:发现|出现|发生)?|无)"
+    r"(?:明显|新增|持续)?的?$"
+)
+_CLAUSE_BOUNDARY = re.compile(r"[，,。.;；！？!?：:\r\n]|但是|但|却")
+_NON_FAULT_CONTEXT = re.compile(
+    r"(?:未(?:见|发现|观察到|发生|出现|检测到)|没有(?:发现|出现|发生)|确认无|"
+    r"模拟|演练|防止|避免|计划(?:开展|进行)?).{0,24}$"
+)
+_TEST_SUFFIX = re.compile(
+    r"[ \t]*(?:试验|测试|演练|演示|(?:报警)?(?:设定值|定值|阈值)(?:核对|校验|检查|设置|整定|调整))"
+)
+
+
+def _is_reported_fault(text: str, match: re.Match[str], code: str) -> bool:
+    start = match.start()
+    if _NEGATED_FAULT_PREFIX.search(text[max(0, start - 12):start]):
+        return False
+    if code == "FAULT_VIBRATION" and match.group().endswith("大") and text.startswith("于", match.end()):
+        return False
+    if code in CONTEXTUAL_FAULT_PATTERNS:
+        clause_prefix = _CLAUSE_BOUNDARY.split(text[max(0, start - 32):start])[-1]
+        return not (_NON_FAULT_CONTEXT.search(clause_prefix) or _TEST_SUFFIX.match(text, match.end()))
+    return True
+
+
+def _has_reported_fault(text: str, term: str, code: str) -> bool:
+    return any(_is_reported_fault(text, match, code) for match in re.finditer(re.escape(term), text))
+
+
+def _component_used_as_location(word: str, code: str, text: str) -> bool:
+    return _DIRECT_DEVICE_ALIASES.get(word) == code and location_only([word], text)
+
+
+def _transformer_mentions(text: str) -> tuple[str | None, bool]:
+    # An explicit station-service transformer name absorbs its shorter aliases and the generic suffix.
+    matches = _AUX_TRANSFORMER_PATTERN.finditer(text)
+    evidence = max((m.group() for m in matches if not text.startswith(LOCATION_SUFFIXES, m.end())),
+                   key=len, default=None)
+    return evidence, "变压器" in _AUX_TRANSFORMER_PATTERN.sub(" ", text)
+
+
 class RuleExtractor:
     def extract(self, text: str, event_id: str) -> list[ExtractedTag]:
         tags: list[ExtractedTag] = []
@@ -130,15 +222,42 @@ class RuleExtractor:
                 confidence=confidence, source="rule", span=span
             ))
 
+        instrument = next((m for m in _INSTRUMENT_EVIDENCE.finditer(text)
+                           if _is_reported_fault(text, m, "FAULT_CONTROL")), None)
+        aux_span, has_generic_transformer = _transformer_mentions(text)
         for kw, code in DEVICE_TYPE_DICT.items():
-            if kw in text:
+            if code == "INSTRUMENT" and instrument is not None:
+                continue
+            if code == "AUX_TRANSFORMER" and kw in _AUX_TRANSFORMER_ALIASES:
+                if kw == aux_span:
+                    _add(code, kw, "device_type", 0.95, kw)
+                continue
+            if kw == "变压器" and not has_generic_transformer:
+                continue
+            if kw in text and not _component_used_as_location(kw, code, text):
                 _add(code, kw, "device_type", 0.95, kw)
+        if instrument is not None:
+            evidence = instrument.group()
+            _add("INSTRUMENT", evidence, "device_type", 0.95, evidence)
         for kw, code in MANUFACTURER_DICT.items():
             if kw in text:
                 _add(code, kw, "manufacturer", 0.97, kw)
+        direct_faults = set()
         for kw, code in FAULT_TYPE_DICT.items():
-            if kw in text:
-                _add(code, kw, "fault_type", 0.90, kw)
+            if code in DIRECT_FAULT_CODES:
+                if code in direct_faults or not _has_reported_fault(text, kw, code):
+                    continue
+                direct_faults.add(code)
+            elif kw not in text:
+                continue
+            _add(code, kw, "fault_type", 0.90, kw)
+        for code, pattern in CONTEXTUAL_FAULT_PATTERNS.items():
+            if code in direct_faults:
+                continue
+            match = next((m for m in pattern.finditer(text) if _is_reported_fault(text, m, code)), None)
+            if match is not None:
+                evidence = match.group()
+                _add(code, evidence, "fault_type", 0.90, evidence)
         for kw, code in KEYWORD_DICT.items():
             if kw in text:
                 _add(code, kw, "keyword", 0.85, kw)
@@ -247,6 +366,7 @@ class TFIDFExtractor:
 
             tags: list[ExtractedTag] = []
             seen_codes: set[str] = set()
+            aux_span, has_generic_transformer = _transformer_mentions(text)
 
             all_dicts = [
                 (DEVICE_TYPE_DICT, "device_type"),
@@ -259,6 +379,15 @@ class TFIDFExtractor:
                     if word in d:
                         code = d[word]
                         if code in seen_codes:
+                            continue
+                        if category == "device_type":
+                            if code == "AUX_TRANSFORMER" and word in _AUX_TRANSFORMER_ALIASES and word != aux_span:
+                                continue
+                            if word == "变压器" and not has_generic_transformer:
+                                continue
+                            if _component_used_as_location(word, code, text):
+                                continue
+                        if category == "fault_type" and code in DIRECT_FAULT_CODES and not _has_reported_fault(text, word, code):
                             continue
                         seen_codes.add(code)
                         raw_score = high_score.get(word, 0.05)
@@ -378,7 +507,7 @@ class TagFusionEngine:
     """
     将规则提取、TF-IDF 提取、LLM 提取三路结果融合。
     相同标签叠加置信度，不同来源的权重：规则=0.4，TF-IDF=0.5，LLM=0.6。
-    最终置信度低于 0.4 的标签过滤掉。
+    一般标签的保留阈值为 0.5。带有直接证据的故障标签和经确认的设备词保留原融合权重并传给下游。
     """
 
     def fuse(
@@ -391,6 +520,15 @@ class TagFusionEngine:
         llm_weight: float = 0.6,
     ) -> list[ExtractedTag]:
         merged: dict[tuple, ExtractedTag] = {}
+        direct_faults = {
+            tag.code for tag in rule_tags
+            if tag.category == "fault_type" and tag.code in DIRECT_FAULT_CODES
+        }
+        direct_devices = {
+            tag.code for tag in rule_tags if tag.category == "device_type"
+            and (_DIRECT_DEVICE_ALIASES.get(tag.span or "") == tag.code
+                 or (tag.code == "INSTRUMENT" and _INSTRUMENT_EVIDENCE.fullmatch(tag.span or "")))
+        }
 
         def _merge_in(tags: list[ExtractedTag], weight: float, src: str) -> None:
             for tag in tags:
@@ -411,7 +549,12 @@ class TagFusionEngine:
         _merge_in(llm_tags, llm_weight, "llm")
 
         return sorted(
-            [t for t in merged.values() if t.confidence >= 0.5],
+            [
+                tag for tag in merged.values()
+                if tag.confidence >= 0.5
+                or (tag.category == "fault_type" and tag.code in direct_faults)
+                or (tag.category == "device_type" and tag.code in direct_devices)
+            ],
             key=lambda t: t.confidence,
             reverse=True,
         )

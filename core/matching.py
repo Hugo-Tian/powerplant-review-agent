@@ -37,6 +37,8 @@ class MatchingEngine:
     RESPONSIBLE_INTEREST = 0.3   # 设备兴趣达到此值视为本岗位职责设备（含岗位兜底 0.3）
     OWN_UNIT_UNRELATED = 0.3     # 负责机组但设备无关时的岗位维度得分
 
+    PUSH_THRESHOLD = 0.5
+
     DEFAULT_WEIGHTS = {
         "device_type":  0.35,
         "behavior":     0.30,
@@ -52,6 +54,8 @@ class MatchingEngine:
         event_unit: Optional[str],
         event_level: str,
         weights: Optional[dict] = None,
+        *,
+        confirmed_core_device: bool = False,
     ) -> MatchResult:
         w = weights or self.DEFAULT_WEIGHTS
         reasons: list[str] = []
@@ -143,6 +147,12 @@ class MatchingEngine:
             reasons.insert(0, "紧急等级事件，优先推送")
         elif event_level == "紧急":
             reasons.insert(0, f"其他机组（{event_unit}）的紧急事件，按设备相关性评分")
+
+        if confirmed_core_device and not emergency:
+            total = max(total, self.PUSH_THRESHOLD)
+            scope = ("本机组核心设备，应推送" if event_unit in profile.responsible_units
+                     else "其他机组同类核心设备，可作参考")
+            reasons.insert(0, f"岗位规程：{scope}")
 
         push_type = "emergency" if emergency else (
             "personal" if (breakdown["device_type"] > 0.5 or breakdown["role"] > 0.5)

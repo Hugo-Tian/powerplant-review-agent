@@ -5,7 +5,7 @@ The model is constrained, not trusted:
   is returned only as a *new term candidate* and never used for scoring;
 * every tag / term / level-upgrade must quote a span that literally occurs in
   the work-order text, otherwise it is dropped;
-* the level review may only raise severity (建议 < 一般 < 重要 < 紧急), never lower it.
+* the level review may only raise severity (普通 < 高 < 紧急), never lower it.
 
 Providers (env ``LLM_PROVIDER``):
 * ``openai``    – any OpenAI-compatible Chat Completions API: DeepSeek, 通义千问
@@ -31,8 +31,9 @@ from core.nlp import (DEVICE_TYPE_DICT, FAULT_TYPE_DICT, KEYWORD_DICT,
 
 logger = logging.getLogger(__name__)
 
-PROMPT_VERSION = "order-analyzer-v2b"
-LEVELS = ["建议", "一般", "重要", "紧急"]
+PROMPT_VERSION = "order-analyzer-v3-defect-priority"
+from core.priority import PRIORITIES, normalize_priority, validate_reviews
+LEVELS = PRIORITIES
 CATEGORIES = {
     "device_type": DEVICE_TYPE_DICT,
     "manufacturer": MANUFACTURER_DICT,
@@ -90,18 +91,7 @@ def remove_term(term: str, category: str) -> None:
 def vocab_hash() -> str:
     return hashlib.sha256(_vocab_text().encode("utf-8")).hexdigest()[:12]
 
-SYSTEM_PROMPT = """你是火电厂运维工单分析助手。阅读一条工单，完成四件事，只依据工单原文，不推断原文没有写的信息。
-
-1. tags：从【标签词表】中选出工单涉及的标签。code 必须是词表中已有的代码；span 必须是原文中逐字出现的片段（可以是同义说法，例如原文"汽机"对应 TURBINE）。
-2. new_terms：原文中出现、但词表没有覆盖的重要设备、部件、故障或厂家名称，最多 5 个。term 和 span 都必须逐字来自原文。
-3. level_review：判断工单当前等级是否偏低。等级从低到高为 建议 < 一般 < 重要 < 紧急。只有原文出现明确的安全或停机风险证据（如着火、跳机、人身伤害、保护动作、严重泄漏、参数持续超限）时才建议上调；不要下调。不需要调整时 suggested_level 填当前等级。evidence 必须逐字来自原文。
-4. states：工单中出问题的每个设备或系统，判断它的功能状态 severity（只做记录，不影响上面的等级判断）：
-   - failed：该系统的功能已经失去，包括冗余全部失去（主、备都不可用，两套 / 两路 / 两个通道都故障，备用联启失败，保护全部退出）；
-   - degraded：功能还在但能力下降、冗余减少（单个通道或单台设备故障但备用正常运行）、参数趋势变坏但未失去功能，或单个部件损坏已隔离；
-   - normal：设备本身正常，只是测点、表计、探头等测量环节故障，或只是例行检查。
-   object 是该设备或系统在原文中的名称，span 是体现状态的原文片段，二者都必须逐字来自原文。
-
-confidence 取 0~1，表示你对该判断的把握。"""
+SYSTEM_PROMPT = '你是火电厂运维工单分析助手。仅依据原文输出JSON，不补充未提供的事实。\n1. tags：按输入标签词表识别涉及的设备、故障、厂家和关键词。code须在相应category词表内，span须逐字来自原文。地点中的设备词不等于设备缺陷。\n2. new_terms：最多5个词表未覆盖的重要术语，包含term/category/span，term和span逐字来自原文。\n3. defect_review：status取present（明确有缺陷）、absent（明确无缺陷）、unknown（信息不足）；reason说明判断，evidence逐字来自原文。缺陷不限于功能失去，也包括劣化、渗漏和冗余减少。\n4. priority_review：suggested_priority取紧急/高/普通/null。先判断缺陷：absent或unknown时必须null；present但信息不足以分优先级时也可null。紧急=明确需要立即处置的安全或停机风险；高=明显功能影响或冗余减少需优先处理；普通=已确认缺陷且可按常规计划安排，包括原低优先级。不能仅凭设备名称认定影响。reason简述依据，evidence逐字来自原文。填报优先级仅是输入参考，目标是候选建议，不直接覆盖生产优先级。\n5. states：object/span逐字来自原文；severity取normal/degraded/failed。按对象层级判断功能正常、劣化、失去；信息不足时不输出该对象状态。测量装置自身失效与被测设备正常分开判断。冗余全部失去属于系统failed，单台退出而备用正常属于系统degraded。\nconfidence取0到1，仅代表模型估计，不是校准概率。\n正常不是优先级。界面可将absent显示为正常，将unknown或有缺陷但优先级未确定显示为待确认。'
 
 OUTPUT_SCHEMA = {
     "type": "object",
@@ -133,6 +123,12 @@ OUTPUT_SCHEMA = {
 }
 
 
+OUTPUT_SCHEMA['properties'].pop('level_review', None)
+OUTPUT_SCHEMA['properties'].update({
+ 'defect_review': {'type':'object','properties':{'status':{'type':'string','enum':['present','absent','unknown']},'reason':{'type':'string'},'evidence':{'type':'string'}},'required':['status','reason','evidence']},
+ 'priority_review': {'type':'object','properties':{'suggested_priority':{'type':['string','null'],'enum':[*LEVELS,None]},'reason':{'type':'string'},'evidence':{'type':'string'}},'required':['suggested_priority','reason','evidence']}})
+OUTPUT_SCHEMA['required'] = ['tags','new_terms','states','defect_review','priority_review']
+
 def _vocab_text() -> str:
     lines = []
     for category, codes in VOCAB.items():
@@ -141,9 +137,9 @@ def _vocab_text() -> str:
     return "\n".join(lines)
 
 
-def build_user_prompt(text: str, level: str) -> str:
-    return (f"【标签词表】\n{_vocab_text()}\n\n【当前等级】{level}\n\n【工单原文】\n{text}\n\n"
-            "请按要求输出 JSON：{\"tags\": [...], \"new_terms\": [...], \"level_review\": {...}, \"states\": [...]}")
+def build_user_prompt(text: str, level: str | None) -> str:
+    return (f"【标签词表】\n{_vocab_text()}\n\n【填报优先级】{normalize_priority(level) or '未指定'}\n\n【工单原文】\n{text}\n\n"
+            '请输出包含tags、new_terms、defect_review、priority_review、states的JSON。')
 
 
 # ── provider config & client ───────────────────────────────────────────────
@@ -328,6 +324,8 @@ class OrderAnalysis:
     tags: list[ExtractedTag] = field(default_factory=list)
     new_terms: list[dict] = field(default_factory=list)
     level_review: Optional[dict] = None           # only present when it raises the level
+    defect_review: Optional[dict] = None
+    priority_review: Optional[dict] = None
     states: list[dict] = field(default_factory=list)  # [{object, severity failed|degraded|normal, span}]
     dropped: list[dict] = field(default_factory=list)
     model: Optional[str] = None
@@ -429,7 +427,10 @@ def validate(raw: dict, text: str, level: str) -> tuple[list[ExtractedTag], list
         seen_terms.add(term)
         terms.append({"term": term, "category": n["category"], "span": span if span in text else term})
     review = None
+    level = normalize_priority(level)
     r = raw.get("level_review")
+    if isinstance(r, dict):
+        r = dict(r, suggested_level=normalize_priority(r.get("suggested_level")))
     if isinstance(r, dict) and r.get("suggested_level") in LEVELS and level in LEVELS:
         if LEVELS.index(r["suggested_level"]) > LEVELS.index(level):
             evidence = str(r.get("evidence", ""))
@@ -482,7 +483,16 @@ class OrderAnalyzer:
                 self.cache_set(key, raw)
         tags, terms, review, dropped = validate(raw, text, level)
         states = validate_states(raw, text, dropped)
-        return OrderAnalysis(status="ok", tags=tags, new_terms=terms, level_review=review, states=states,
+        defect, priority = validate_reviews(raw, text)
+        # Compatibility for old responses: never infer absence from a historical priority.
+        if 'defect_review' not in raw and 'priority_review' not in raw:
+            defect = priority = None
+        elif priority['suggested_priority'] and LEVELS.index(priority['suggested_priority']) > (LEVELS.index(normalize_priority(level)) if normalize_priority(level) in LEVELS else -1):
+            review = {'from_level': normalize_priority(level), 'to_level': priority['suggested_priority'],
+                      'reason': priority['reason'], 'evidence': priority['evidence'], 'confidence': 0.5}
+        else:
+            review = None
+        return OrderAnalysis(status="ok", tags=tags, new_terms=terms, level_review=review, states=states, defect_review=defect, priority_review=priority,
                              dropped=dropped, model=self.config.model, cached=cached,
                              duration_ms=int((time.monotonic() - start) * 1000))
 

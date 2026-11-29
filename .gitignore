@@ -30,3 +30,6 @@ llm.env.bat
 *.docx
 .idea/
 .claude/settings.local.json
+
+# Local pre-migration database snapshots
+*.sqlite3.before-priority-v2.bak

@@ -13,12 +13,15 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from core.priority import normalize_order
 from core.inference import PushPredictor, UserProfile, WorkOrder
 from core.knowledge import rule_synonyms
 from core.agent import ReviewAgent, ReviewToolbox
 from core.learning import before_after, feedback_metrics, fit_weights, profile_suggestions, rebase
 from core.llm import (VOCAB, LLMConfig, OrderAnalyzer, PushExplainer, add_term,
                       remove_term, review_feedback)
+from core.r4_extractor import R4Extractor
+from core.priority14b import MODEL as PRIORITY_MODEL, Priority14BAnalyzer
 from core.similar import SimilarityIndex, order_text
 from core.profile_builder import ACTION_WEIGHTS, build_profile
 from core.sqlite_store import SQLiteOrderStore
@@ -35,7 +38,14 @@ class OrderInput(InputModel):
     event_id: Identifier
     title: str = Field(min_length=1, max_length=500)
     content: str = Field(default="", max_length=20000)
-    level: Literal["一般", "重要", "紧急", "建议"] = "一般"
+    level: Literal["普通", "高", "紧急"] | None = None
+    defect_status: Literal["present", "absent", "unknown"] = "unknown"
+    legacy_level: str | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def migrate_legacy(cls, value):
+        return normalize_order(value) if isinstance(value, dict) else value
     unit_no: str | None = None
     device_type_name: str | None = None
     manufacturer_name: str | None = None
@@ -92,7 +102,10 @@ class Prediction(BaseModel):
     push_type: Literal["emergency", "personal", "device_group"]
     tags: list[dict]
     inference_mode: str
-    effective_level: str | None = Field(default=None, description="参与评分的等级；大模型复核只会上调，不会下调")
+    effective_level: str | None = Field(default=None, description="处理优先级：普通/高/紧急；正常或待确认不属于优先级")
+    defect_review: dict | None = None
+    priority_review: dict | None = None
+    display_result: str = "待确认"
     analysis: dict | None = Field(default=None, description="大模型工单理解结果：状态、等级复核、新词候选、被拦截的输出")
     triage: dict | None = Field(default=None, description="是否需要重点人工审核及原因（灰区分数、大模型与规则分歧、相似工单曾被修改等）")
     similar: list[dict] = Field(default_factory=list, description="相似历史工单（本地文本+标签相似度）及其人工审核结论")
@@ -122,6 +135,17 @@ class FeedbackRecord(FeedbackInput):
     feedback_id: str
     prediction_id: str
     created_at: datetime
+
+
+class FeedbackWeightUpdate(BaseModel):
+    status: Literal["updated", "unchanged", "not_applicable"]
+    role: str | None
+    weights: Weights
+    samples: int
+
+
+class FeedbackResponse(FeedbackRecord):
+    weight_update: FeedbackWeightUpdate
 
 
 class EffectiveResult(BaseModel):
@@ -305,6 +329,10 @@ class DispatchBatchInput(InputModel):
     limit: int = Field(default=5, ge=1, le=30, description="最多按岗位调查多少条工单")
 
 
+class DispatchReviewInput(InputModel):
+    understanding: dict | None = Field(default=None, description="可选的 v5 工单理解结果；所有非空引文必须逐字出现在已保存工单原文中")
+
+
 class TermCandidate(BaseModel):
     term: str
     category: str
@@ -335,7 +363,8 @@ def resolve_agent_engine(requested: str | None, *, injected_client: bool = False
 
 
 def create_app(db_path: str | Path | None = None, *, llm_config: LLMConfig | None = None,
-               llm_client=None, agent_engine: str | None = None) -> FastAPI:
+               llm_client=None, agent_engine: str | None = None, r4_extractor=None,
+               priority_analyzer=None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         app.state.store = SQLiteOrderStore(db_path or os.getenv(
@@ -343,7 +372,12 @@ def create_app(db_path: str | Path | None = None, *, llm_config: LLMConfig | Non
         app.state.analyzer = OrderAnalyzer(llm_config or LLMConfig.from_env(), client=llm_client,
                                            cache_get=app.state.store.llm_cache_get,
                                            cache_set=app.state.store.llm_cache_set)
-        app.state.predictor = PushPredictor(analyzer=app.state.analyzer)
+        r4_url = os.getenv("R4_API_URL", "").strip()
+        extractor = r4_extractor or (R4Extractor(r4_url) if r4_url else None)
+        priority_url = os.getenv("PRIORITY14B_API_URL", "").strip()
+        local_priority = priority_analyzer or (Priority14BAnalyzer(priority_url) if priority_url else None)
+        app.state.predictor = PushPredictor(analyzer=app.state.analyzer, r4_extractor=extractor,
+                                            priority_analyzer=local_priority)
         app.state.explainer = PushExplainer(app.state.analyzer)
         app.state.similarity = (None, None)
         app.state.agent_engine = resolve_agent_engine(agent_engine, injected_client=llm_client is not None)
@@ -422,6 +456,7 @@ def create_app(db_path: str | Path | None = None, *, llm_config: LLMConfig | Non
             triage['reasons'] = list(triage['reasons']) + [
                 f"相似工单 {corrected[0]['event_id']} 曾被人工改为 {human:.2f}，本条模型分 {result['score']:.2f} 仍差距较大"]
             triage['needs_review'] = True
+            triage['needs_dispatch_review'] = (result.get('defect_review') or {}).get('status') != 'absent'
             result['triage'] = triage
         return result
 
@@ -471,7 +506,7 @@ def create_app(db_path: str | Path | None = None, *, llm_config: LLMConfig | Non
             similar = find_similar(request['order'], [t['code'] for t in result['tags']], user_id=result['user_id'])
         return app.state.explainer.explain(request['order'], request['profile'], result, similar)
 
-    # ── 反馈学习与评估（第 5 步）：只给建议，人工批准后才生效 ───────────────
+    # ── 反馈学习与评估（第 5 步） ───────────────
     @router.get("/learning/weights", tags=["反馈学习"], summary="当前生效的四维权重及修改历史")
     def get_weights(role: str | None = None):
         role_w, role_updated = store().get_setting(weights_key(role)) if role else (None, None)
@@ -614,7 +649,7 @@ def create_app(db_path: str | Path | None = None, *, llm_config: LLMConfig | Non
                           'model_score': r['latest_prediction']['score']})
         return {"status": "ok", "reviewed": out, "remaining": max(0, len(todo) - len(out))}
 
-    # ── 按岗位调查：一条工单一次，各岗位代理并行 ─────────────────────────────
+    # 按工单审核；另保留显式请求的单独紧急程度检查。
     def agent_unavailable(what: str) -> dict | None:
         if not app.state.analyzer.enabled:
             return {"status": "disabled", "note": f"未配置大模型，{what}不可用。"}
@@ -675,35 +710,67 @@ def create_app(db_path: str | Path | None = None, *, llm_config: LLMConfig | Non
                  for u in store().list_users() if u.get('role')]
         return latest, users
 
-    def run_dispatch(event_id: str) -> dict:
+    def apply_understanding(order: dict, prediction: dict | None, understanding: dict | None) -> dict | None:
+        if understanding is None:
+            return prediction
+        text = order.get('title', '') + "\n" + order.get('content', '')
+        defect = understanding.get('defect_review')
+        priority = understanding.get('priority_review')
+        issues = understanding.get('issues', [])
+        if not isinstance(defect, dict) or not isinstance(priority, dict) or not isinstance(issues, list):
+            raise HTTPException(status_code=422, detail="understanding 必须包含 defect_review、priority_review 和 issues")
+        d_status = defect.get('status', 'unknown')
+        d_evidence = defect.get('evidence', '')
+        if d_status not in ('present', 'absent', 'unknown') or not isinstance(d_evidence, str):
+            raise HTTPException(status_code=422, detail="defect_review 格式无效")
+        if (d_status != 'unknown' and not d_evidence.strip()) or (d_evidence and d_evidence not in text):
+            raise HTTPException(status_code=422, detail="defect_review.evidence 必须逐字出现在工单原文中")
+        p_level = priority.get('suggested_priority')
+        p_evidence = priority.get('evidence', '')
+        if not isinstance(p_evidence, str) or (p_evidence and p_evidence not in text):
+            raise HTTPException(status_code=422, detail="priority_review.evidence 必须逐字出现在工单原文中")
+        if p_level is not None and p_level not in ('普通', '高', '紧急'):
+            raise HTTPException(status_code=422, detail="priority_review.suggested_priority 必须是 普通/高/紧急 或 null")
+        for issue in issues:
+            if not isinstance(issue, dict):
+                raise HTTPException(status_code=422, detail="issues 项必须为对象")
+            quote = issue.get('evidence', '')
+            if not isinstance(quote, str) or (quote and quote not in text):
+                raise HTTPException(status_code=422, detail="issues.evidence 必须逐字出现在工单原文中")
+        merged = dict(prediction or {})
+        merged['defect_review'] = {'status': d_status, 'reason': str(defect.get('reason') or ''), 'evidence': d_evidence}
+        merged['priority_review'] = {'suggested_priority': p_level, 'reason': str(priority.get('reason') or ''), 'evidence': p_evidence}
+        if d_status == 'absent':
+            merged['effective_level'] = None
+        return merged
+
+    def run_dispatch(event_id: str, *, understanding: dict | None = None) -> dict:
         order = find_order(event_id)
-        if (off := agent_unavailable("按岗位调查")):
-            return off
-        from core.agent_dispatch import RoleDispatchAgent  # heavy import, only when used
-        # 紧急程度智能体先判断（已有判断就复用）；推送用的等级取等级复核，智能体独自判紧急时转值班人员确认
-        urgency = store().latest_urgency_run(event_id) or run_urgency(event_id)
         latest, users = dispatch_users(event_id)
-        prediction = next(iter(latest.values()), None)
+        prediction = apply_understanding(order, next(iter(latest.values()), None), understanding)
+        defect = ((prediction or {}).get('defect_review') or {}).get('status', order.get('defect_status'))
+        if defect != 'absent' and (off := agent_unavailable("工单审核")):
+            return off
+        from core.agent_dispatch import OrderReviewAgent
         tags = [t['code'] for t in (prediction or {}).get('tags', [])]
-        out = RoleDispatchAgent(app.state.analyzer.config).run(
+        out = OrderReviewAgent(app.state.analyzer.config).run(
             order, prediction, users,
             similar=lambda k: similarity_index().query(order_text(order), tags, exclude=event_id, k=k),
-            feedback_rows=store().feedback_rows,
-            urgency={k: urgency.get(k) for k in ('level', 'level_span', 'reason', 'raised', 'status', 'run_id',
-                                                 'duration_ms', 'evidence', 'notes')})
+            feedback_rows=store().feedback_rows, unit_orders=store().all_orders,
+            tags_by_event=store().latest_tags_by_event)
         return store().save_dispatch_run(event_id, out)
 
     @router.post("/orders/{event_id}/dispatch-review", tags=["审核助手"],
-                 summary="按岗位调查这条工单该推给谁：每个岗位一个智能体并行判断（不修改分数，过程留痕）")
-    def dispatch_review(event_id: str):
-        return run_dispatch(event_id)
+                 summary="由一个智能体复核整张工单的紧急程度及全部在册岗位的接收范围")
+    def dispatch_review(event_id: str, body: DispatchReviewInput | None = None):
+        return run_dispatch(event_id, understanding=body.understanding if body else None)
 
     @router.post("/orders/{event_id}/emergency-confirm", tags=["审核助手"],
                  summary="值班人员确认或否定“疑似紧急”：确认后按规程推送本机组各专业（只由代码重算，不调用大模型）")
     def emergency_confirm(event_id: str, body: EmergencyConfirmInput):
         run = store().latest_dispatch_run(event_id)
         if run is None:
-            raise HTTPException(status_code=404, detail="这条工单还没有按岗位调查")
+            raise HTTPException(status_code=404, detail="这条工单还没有审核记录")
         if (run.get('suspected_emergency') or {}).get('status') != 'pending':
             raise HTTPException(status_code=409, detail="这条工单没有待确认的疑似紧急")
         from core.agent_dispatch import confirm_emergency
@@ -712,15 +779,15 @@ def create_app(db_path: str | Path | None = None, *, llm_config: LLMConfig | Non
                                 reviewer=body.reviewer, comment=body.comment)
         return store().save_dispatch_run(event_id, out)
 
-    @router.get("/orders/{event_id}/dispatch-review", tags=["审核助手"], summary="读取最近一次按岗位调查")
+    @router.get("/orders/{event_id}/dispatch-review", tags=["审核助手"], summary="读取最近一次工单审核")
     def get_dispatch_review(event_id: str):
         run = store().latest_dispatch_run(event_id)
         if run is None:
-            raise HTTPException(status_code=404, detail="这条工单还没有按岗位调查")
+            raise HTTPException(status_code=404, detail="这条工单还没有审核记录")
         return run
 
     @router.post("/dispatch/review-focus", tags=["审核助手"],
-                 summary="对有人被标为重点审核、还没按岗位调查过的工单，依次做按岗位调查")
+                 summary="对标为重点且尚无审核记录的工单，逐单复核风险与接收范围")
     def dispatch_review_focus(body: DispatchBatchInput = DispatchBatchInput()):
         todo = dispatch_todo()
         out = []
@@ -733,11 +800,12 @@ def create_app(db_path: str | Path | None = None, *, llm_config: LLMConfig | Non
     def dispatch_todo() -> list[str]:
         """Orders flagged for focused review for anyone and not yet investigated by role, oldest first."""
         done = store().dispatched_events()
-        flagged = {e for (_, e), r in store().latest_results().items() if (r.get('triage') or {}).get('needs_review')}
+        flagged = {e for (_, e), r in store().latest_results().items()
+                   if (triage := r.get('triage') or {}).get('needs_dispatch_review', triage.get('needs_review'))}
         return [o['event_id'] for o in store().all_orders() if o['event_id'] in flagged and o['event_id'] not in done]
 
     @router.get("/dispatch/overview", tags=["审核助手"],
-                summary="值班台：待确认的疑似紧急、紧急快速通道记录、最近的漏推 / 多推发现、待按岗位调查的工单数")
+                summary="查询待确认风险、紧急快速通道、漏推或多推发现和待审核工单数")
     def dispatch_overview():
         orders = {o['event_id']: o for o in store().all_orders()}
         names = {u['user_id']: u.get('name') or u['user_id'] for u in store().list_users()}
@@ -755,6 +823,7 @@ def create_app(db_path: str | Path | None = None, *, llm_config: LLMConfig | Non
                                               "urgency_span": urg.get('level_span'), "urgency_reason": urg.get('reason'),
                                               "by_roles": sus.get('by_roles') or [],
                                               "by_states": sus.get('by_states') or [],
+                                              "local_priority_suggestion": sus.get('local_priority_suggestion'),
                                               "would_notify": [person(u) for u in sus.get('would_notify') or []]})
             elif sus.get('status') in ('confirmed', 'rejected'):
                 decided.append(head(run) | {"status": sus['status'], "reviewer": sus.get('reviewer'), "comment": sus.get('comment')})
@@ -834,7 +903,9 @@ def create_app(db_path: str | Path | None = None, *, llm_config: LLMConfig | Non
     @router.get("/llm/status", tags=["大模型"], summary="大模型是否启用、服务商、模型和缓存条数（不返回密钥）")
     def llm_status():
         return dict(app.state.analyzer.config.public(), enabled=app.state.analyzer.enabled,
-                    cached_results=store().llm_cache_count(), agent_engine=app.state.agent_engine)
+                    cached_results=store().llm_cache_count(), agent_engine=app.state.agent_engine,
+                    priority_model=PRIORITY_MODEL if app.state.predictor.priority_analyzer else None,
+                    priority_mode="review_only" if app.state.predictor.priority_analyzer else None)
 
     @router.get("/terms/candidates", response_model=list[TermCandidate], tags=["大模型"],
                 summary="大模型发现的词表外新词，供人工决定是否加入词典（不参与评分）")
@@ -946,11 +1017,12 @@ def create_app(db_path: str | Path | None = None, *, llm_config: LLMConfig | Non
                limit: Annotated[int, Query(ge=1, le=200)] = 50):
         return app.state.store.list(user_id, offset, limit)
 
-    @router.post("/predictions/{prediction_id}/feedback", response_model=FeedbackRecord,
-              status_code=201, tags=["人工反馈"], summary="追加确认或修正记录，保留原模型输出")
+    @router.post("/predictions/{prediction_id}/feedback", response_model=FeedbackResponse,
+              status_code=201, tags=["人工反馈"], summary="记录人工反馈并校准岗位四维权重")
     def feedback(prediction_id: str, body: FeedbackInput):
         try:
-            return app.state.store.feedback(prediction_id, body.model_dump(mode='json'))
+            return app.state.store.feedback(prediction_id, body.model_dump(mode='json'),
+                                            weight_defaults=Weights().model_dump())
         except KeyError:
             raise HTTPException(status_code=404, detail="推送结果不存在") from None
 

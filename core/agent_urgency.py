@@ -19,7 +19,7 @@ from core.agent_dispatch import (GET_ORDER, LEVELS, NO_ARGS, Trace, _SPECS, avai
                                  component_lookup, import_error, invoke_traced, level_rank, order_view, teardown,
                                  wrap_tools, _run_coro)
 
-AGENT_VERSION = "urgency-v1-openjiuwen"
+AGENT_VERSION = "urgency-v2-priority-openjiuwen"
 BUDGET = 5
 
 URGENCY_TOOLS = [
@@ -45,10 +45,10 @@ SUBMIT_URGENCY = {
 LABELS = dict(TOOL_LABELS, submit_urgency="提交紧急程度")
 
 PROMPT = f"""你是火电厂运维工单系统里的“紧急程度”智能体。每条新工单先由你判断实际紧急程度，后面各岗位会直接使用你的结论。
-等级从低到高：建议 < 一般 < 重要 < 紧急。
+等级从低到高：普通 < 高 < 紧急。
 - 紧急：正在发生、危及设备或人身安全、需要立即处理，或已经/即将导致保护动作、跳闸、停机停炉的情况。
-- 重要：设备有明显缺陷、需要尽快安排处理，但没有立即的安全风险。
-- 一般、建议：可以按计划处理。
+- 高：设备有明显缺陷、需要尽快安排处理，但没有立即的安全风险。
+- 普通：可以按计划处理。
 工作方式：
 - 先调用 get_order 看原文和填报等级。填报等级可能偏低：你只能维持或上调，不能下调。
 - 判断依据是原文描述的实际情况：区分正在发生的异常和其他记录（计划性工作、已经结束或恢复的情况等）；只看字面上的个别词不够。
@@ -126,6 +126,12 @@ class UrgencyAgent:
     def run(self, box: UrgencyToolbox) -> dict:
         start = time.monotonic()
         order = box.order
+        defect = (box.prediction or {}).get('defect_review') or {}
+        if defect.get('status') == 'absent':
+            return {'status':'ok','agent_version':AGENT_VERSION,'engine':self.engine,'model':self.model,
+                    'level':None,'filed_level':order.get('level'),'raised':False,'level_span':None,
+                    'immediate':False,'reason':'明确无缺陷，优先级不适用','evidence':[], 'notes':[],
+                    'steps':[],'tool_calls':0,'usage':{},'duration_ms':0,'error':None}
         trace = Trace("紧急程度", BUDGET)
         agent, error = None, None
         try:

@@ -5,6 +5,8 @@ import json
 from pathlib import Path
 import sqlite3
 from uuid import uuid4
+from core.learning import calibrate_feedback_weights, weight_feedback_is_eligible
+from core.priority import normalize_order, normalize_tree
 
 
 SCHEMA = """
@@ -12,7 +14,7 @@ CREATE TABLE IF NOT EXISTS orders (
     event_id TEXT PRIMARY KEY,
     title TEXT NOT NULL,
     content TEXT NOT NULL,
-    level TEXT NOT NULL CHECK(level IN ('一般','重要','紧急','建议')),
+    level TEXT CHECK(level IN ('普通','高','紧急')),
     order_json TEXT NOT NULL,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
@@ -162,6 +164,10 @@ CREATE TABLE IF NOT EXISTS profiles (
 INTEREST_BUCKETS = ('device_interests', 'mfr_interests', 'fault_interests', 'keyword_interests')
 
 
+def decode(value):
+    return normalize_tree(json.loads(value))
+
+
 def encode(value):
     return json.dumps(value, ensure_ascii=False, allow_nan=False)
 
@@ -172,6 +178,36 @@ class SQLiteOrderStore:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self.connection() as conn:
             conn.executescript(SCHEMA)
+        self._migrate_priorities()
+
+    def _migrate_priorities(self):
+        """Transactional orders-table migration; immutable prediction history stays intact."""
+        conn = sqlite3.connect(self.path, timeout=10)
+        try:
+            sql = conn.execute("SELECT sql FROM sqlite_master WHERE name='orders'").fetchone()[0]
+            if '一般' not in sql and '建议' not in sql and 'NOT NULL CHECK' not in sql:
+                return
+            backup = self.path.with_name(self.path.name + '.before-priority-v2.bak')
+            if not backup.exists():
+                dst = sqlite3.connect(backup)
+                try: conn.backup(dst)
+                finally: dst.close()
+            conn.execute('PRAGMA foreign_keys=OFF')
+            conn.execute('BEGIN IMMEDIATE')
+            conn.execute("CREATE TABLE orders_v2 (event_id TEXT PRIMARY KEY,title TEXT NOT NULL,content TEXT NOT NULL,level TEXT CHECK(level IN ('普通','高','紧急')),order_json TEXT NOT NULL,created_at TEXT NOT NULL,updated_at TEXT NOT NULL)")
+            for row in conn.execute('SELECT * FROM orders').fetchall():
+                order = normalize_order(decode(row[4]))
+                conn.execute('INSERT INTO orders_v2 VALUES (?,?,?,?,?,?,?)', (row[0],row[1],row[2],order['level'],encode(order),row[5],row[6]))
+            conn.execute('DROP TABLE orders')
+            conn.execute('ALTER TABLE orders_v2 RENAME TO orders')
+            if conn.execute('PRAGMA foreign_key_check').fetchall():
+                raise RuntimeError('Priority migration foreign-key validation failed')
+            conn.commit()
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
 
     @contextmanager
     def connection(self):
@@ -195,7 +231,7 @@ class SQLiteOrderStore:
 
     @staticmethod
     def _save(conn, request, result):
-        order = request['order']
+        order = normalize_order(request['order'])
         now = datetime.now(timezone.utc).isoformat()
         conn.execute("""INSERT INTO orders VALUES (?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(event_id) DO UPDATE SET title=excluded.title,
@@ -210,18 +246,48 @@ class SQLiteOrderStore:
              result['confidence'], result['push_type'], result['model_version'],
              result['predicted_at'], encode(request), encode(result)))
 
-    def feedback(self, prediction_id, body):
+    def feedback(self, prediction_id, body, *, weight_defaults=None):
         record = dict(body, feedback_id=str(uuid4()), prediction_id=prediction_id,
                       created_at=datetime.now(timezone.utc).isoformat())
         with self.connection() as conn:
-            if conn.execute('SELECT 1 FROM predictions WHERE prediction_id=?', (prediction_id,)).fetchone() is None:
+            conn.execute('BEGIN IMMEDIATE')
+            prediction = conn.execute('SELECT request_json, result_json FROM predictions WHERE prediction_id=?',
+                                      (prediction_id,)).fetchone()
+            if prediction is None:
                 raise KeyError(prediction_id)
             conn.execute("""INSERT INTO feedback
                 (feedback_id,prediction_id,action,reviewer,comment,corrected_score,corrected_push_type,created_at)
                 VALUES (?,?,?,?,?,?,?,?)""", tuple(record[k] for k in (
                     'feedback_id','prediction_id','action','reviewer','comment',
                     'corrected_score','corrected_push_type','created_at')))
+            if weight_defaults is not None:
+                request = decode(prediction['request_json'])
+                sample = dict(request, result=decode(prediction['result_json']), feedback=record)
+                record['weight_update'] = self._learn_feedback_weights(conn, sample, weight_defaults)
         return record
+
+    def _learn_feedback_weights(self, conn, sample, defaults):
+        role = sample['profile'].get('role') or ''
+        key = f'weights:role:{role}' if role else 'weights'
+        current = self._get_setting(conn, key)[0] or self._get_setting(conn, 'weights')[0] or defaults
+        if not weight_feedback_is_eligible(sample):
+            return dict(status='not_applicable', role=role or None, weights=current, samples=0)
+
+        anchor_key = f'feedback-weight-anchor:{key}'
+        saved_anchor, _ = self._get_setting(conn, anchor_key)
+        anchor = saved_anchor or current
+        suggested, count = calibrate_feedback_weights(self._reviewed_samples(conn, role=role), current, anchor)
+        if suggested == current:
+            return dict(status='unchanged', role=role or None, weights=current, samples=count)
+
+        feedback = sample['feedback']
+        if saved_anchor is None:
+            conn.execute('INSERT INTO settings VALUES (?,?,?)',
+                         (anchor_key, encode(anchor), feedback['created_at']))
+        note = f"人工反馈自动校准（{count} 条有效样本），反馈 {feedback['feedback_id']}"
+        self._set_setting(conn, key, suggested, feedback['reviewer'], note)
+        return dict(status='updated', role=role or None, weights=suggested, samples=count)
+
 
     def list(self, user_id, offset, limit):
         where = 'WHERE user_id=?' if user_id is not None else ''
@@ -243,8 +309,8 @@ class SQLiteOrderStore:
                     reviews = conn.execute('SELECT * FROM feedback WHERE prediction_id=? ORDER BY sequence',
                                            (prediction['prediction_id'],)).fetchall()
                     feedback = [{k: r[k] for k in r.keys() if k != 'sequence'} for r in reviews]
-                    history.append(dict(**json.loads(prediction['request_json']),
-                                        result=json.loads(prediction['result_json']), feedback=feedback))
+                    history.append(dict(**decode(prediction['request_json']),
+                                        result=decode(prediction['result_json']), feedback=feedback))
                 latest = history[-1]
                 # Reviews apply only to the specific prediction. A later prediction is pending again.
                 review = latest['feedback'][-1] if latest['feedback'] else None
@@ -260,7 +326,7 @@ class SQLiteOrderStore:
                     ORDER BY sequence DESC LIMIT 1""", (latest['result']['prediction_id'],)).fetchone()
                 agent = None
                 if run:
-                    r = json.loads(run['result_json'])
+                    r = decode(run['result_json'])
                     agent = {k: r.get(k) for k in ('status', 'recommendation', 'recommendation_label',
                                                     'suggested_score', 'confidence')}
                     agent.update(run_id=run['run_id'], created_at=run['created_at'])
@@ -273,9 +339,9 @@ class SQLiteOrderStore:
 
     @staticmethod
     def _user_row(row):
-        base = json.loads(row['base_profile_json'])
+        base = decode(row['base_profile_json'])
         return dict(user_id=row['user_id'], name=row['name'], role=row['role'],
-                    responsible_units=json.loads(row['responsible_units']),
+                    responsible_units=decode(row['responsible_units']),
                     **{b: base.get(b, {}) for b in INTEREST_BUCKETS},
                     created_at=row['created_at'], updated_at=row['updated_at'])
 
@@ -318,7 +384,7 @@ class SQLiteOrderStore:
                     ORDER BY sequence DESC LIMIT 1""", (event_id,)).fetchone()
         if row is None:
             return None
-        return [{'code': t['code'], 'category': t.get('category')} for t in json.loads(row['result_json'])['tags']]
+        return [{'code': t['code'], 'category': t.get('category')} for t in decode(row['result_json'])['tags']]
 
     def add_behavior(self, body):
         if self.get_user(body['user_id']) is None:
@@ -353,7 +419,7 @@ class SQLiteOrderStore:
             rows = conn.execute(sql, params).fetchall()
         return [dict(behavior_id=r['behavior_id'], user_id=r['user_id'], action_type=r['action_type'],
                      event_id=r['event_id'], query_content=r['query_content'], stay_sec=r['stay_sec'],
-                     tags=json.loads(r['tags_json']), occurred_at=r['occurred_at'],
+                     tags=decode(r['tags_json']), occurred_at=r['occurred_at'],
                      created_at=r['created_at']) for r in rows]
 
     def save_profile(self, profile, behavior_count):
@@ -369,19 +435,19 @@ class SQLiteOrderStore:
             row = conn.execute('SELECT * FROM profiles WHERE user_id=?', (user_id,)).fetchone()
         if row is None:
             return None
-        return dict(profile=json.loads(row['profile_json']), behavior_count=row['behavior_count'],
+        return dict(profile=decode(row['profile_json']), behavior_count=row['behavior_count'],
                     computed_at=row['computed_at'])
 
     def all_orders(self):
         with self.connection() as conn:
             rows = conn.execute('SELECT order_json FROM orders ORDER BY created_at, event_id').fetchall()
-        return [json.loads(r['order_json']) for r in rows]
+        return [decode(r['order_json']) for r in rows]
 
     def latest_result(self, user_id, event_id):
         with self.connection() as conn:
             row = conn.execute("""SELECT result_json FROM predictions WHERE user_id=? AND event_id=?
                 ORDER BY sequence DESC LIMIT 1""", (user_id, event_id)).fetchone()
-        return json.loads(row['result_json']) if row else None
+        return decode(row['result_json']) if row else None
 
     def latest_results_for(self, user_id):
         """event_id -> latest result for one user, in one query (batch rescoring)."""
@@ -389,7 +455,7 @@ class SQLiteOrderStore:
             rows = conn.execute("""SELECT p.event_id, p.result_json FROM predictions p
                 JOIN (SELECT event_id, MAX(sequence) AS s FROM predictions WHERE user_id=? GROUP BY event_id) m
                 ON m.event_id = p.event_id AND m.s = p.sequence""", (user_id,)).fetchall()
-        return {r['event_id']: json.loads(r['result_json']) for r in rows}
+        return {r['event_id']: decode(r['result_json']) for r in rows}
 
     def latest_for_event(self, event_id):
         """user_id -> latest result for one order."""
@@ -397,14 +463,14 @@ class SQLiteOrderStore:
             rows = conn.execute("""SELECT p.user_id, p.result_json FROM predictions p
                 JOIN (SELECT user_id, MAX(sequence) AS s FROM predictions WHERE event_id=? GROUP BY user_id) m
                 ON m.user_id = p.user_id AND m.s = p.sequence""", (event_id,)).fetchall()
-        return {r['user_id']: json.loads(r['result_json']) for r in rows}
+        return {r['user_id']: decode(r['result_json']) for r in rows}
 
     # ── 大模型结果缓存与新词候选 ─────────────────────────────────────────────
 
     def llm_cache_get(self, key):
         with self.connection() as conn:
             row = conn.execute('SELECT value_json FROM llm_cache WHERE cache_key=?', (key,)).fetchone()
-        return json.loads(row['value_json']) if row else None
+        return decode(row['value_json']) if row else None
 
     def llm_cache_set(self, key, value):
         with self.connection() as conn:
@@ -450,7 +516,7 @@ class SQLiteOrderStore:
             rows = conn.execute("""SELECT p.event_id, p.result_json FROM predictions p
                 JOIN (SELECT event_id, MAX(sequence) AS s FROM predictions GROUP BY event_id) m
                 ON m.event_id = p.event_id AND m.s = p.sequence""").fetchall()
-        return {r['event_id']: {t['code'] for t in json.loads(r['result_json'])['tags']} for r in rows}
+        return {r['event_id']: {t['code'] for t in decode(r['result_json'])['tags']} for r in rows}
 
     def feedback_summary(self, event_ids, user_id=None, exclude_user=None):
         """Human review outcome per order. ``user_id``: only reviews of that user's pushes;
@@ -484,49 +550,73 @@ class SQLiteOrderStore:
                                (prediction_id,)).fetchone()
         if row is None:
             return None
-        return dict(request=json.loads(row['request_json']), result=json.loads(row['result_json']))
+        return dict(request=decode(row['request_json']), result=decode(row['result_json']))
 
     # ── 反馈学习（第 5 步） ───────────────────────────────────────────────
 
     def reviewed_samples(self, user_id=None):
         """Each prediction that has feedback, with its latest feedback."""
-        where = 'AND p.user_id=?' if user_id else ''
-        params = (user_id,) if user_id else ()
         with self.connection() as conn:
-            rows = conn.execute(f"""SELECT p.request_json, p.result_json, f.action, f.corrected_score,
-                    f.corrected_push_type, f.comment, f.reviewer, f.created_at, f.feedback_id
-                FROM predictions p JOIN feedback f ON f.prediction_id = p.prediction_id
-                WHERE f.sequence = (SELECT MAX(sequence) FROM feedback WHERE prediction_id = p.prediction_id)
-                {where} ORDER BY p.sequence""", params).fetchall()
+            return self._reviewed_samples(conn, user_id)
+
+    @staticmethod
+    def _reviewed_samples(conn, user_id=None, *, role=None):
+        filters, params = [], []
+        if user_id:
+            filters.append('p.user_id=?')
+            params.append(user_id)
+        if role is not None:
+            filters.append("COALESCE(json_extract(p.request_json, '$.profile.role'), '')=?")
+            params.append(role)
+        where = ''.join(f' AND {part}' for part in filters)
+        rows = conn.execute(f"""SELECT p.request_json, p.result_json, f.action, f.corrected_score,
+                f.corrected_push_type, f.comment, f.reviewer, f.created_at, f.feedback_id,
+                f.sequence AS feedback_sequence
+            FROM predictions p JOIN feedback f ON f.prediction_id = p.prediction_id
+            WHERE f.sequence = (SELECT MAX(sequence) FROM feedback WHERE prediction_id = p.prediction_id)
+            {where} ORDER BY p.sequence""", params).fetchall()
         out = []
         for r in rows:
-            req = json.loads(r['request_json'])
-            out.append(dict(order=req['order'], profile=req['profile'], result=json.loads(r['result_json']),
+            req = decode(r['request_json'])
+            out.append(dict(order=req['order'], profile=req['profile'], weights=req.get('weights'),
+                            result=decode(r['result_json']), feedback_sequence=r['feedback_sequence'],
                             feedback={k: r[k] for k in ('feedback_id', 'action', 'corrected_score',
                                                          'corrected_push_type', 'comment', 'reviewer',
                                                          'created_at')}))
         return out
 
+    @staticmethod
+    def _get_setting(conn, key):
+        row = conn.execute('SELECT value_json, updated_at FROM settings WHERE key=?', (key,)).fetchone()
+        return (decode(row['value_json']), row['updated_at']) if row else (None, None)
+
     def get_setting(self, key):
         with self.connection() as conn:
-            row = conn.execute('SELECT value_json, updated_at FROM settings WHERE key=?', (key,)).fetchone()
-        return (json.loads(row['value_json']), row['updated_at']) if row else (None, None)
+            return self._get_setting(conn, key)
+
+    @staticmethod
+    def _set_setting(conn, key, value, reviewer, note):
+        now = datetime.now(timezone.utc).isoformat()
+        encoded = encode(value) if value is not None else None
+        if encoded is None:
+            conn.execute('DELETE FROM settings WHERE key=?', (key,))
+        else:
+            conn.execute('INSERT OR REPLACE INTO settings VALUES (?,?,?)', (key, encoded, now))
+        conn.execute('INSERT INTO settings_history (key,value_json,reviewer,note,created_at) VALUES (?,?,?,?,?)',
+                     (key, encoded, reviewer, note, now))
 
     def set_setting(self, key, value, reviewer, note=''):
-        now = datetime.now(timezone.utc).isoformat()
         with self.connection() as conn:
-            if value is None:
-                conn.execute('DELETE FROM settings WHERE key=?', (key,))
-            else:
-                conn.execute('INSERT OR REPLACE INTO settings VALUES (?,?,?)', (key, encode(value), now))
-            conn.execute('INSERT INTO settings_history (key,value_json,reviewer,note,created_at) VALUES (?,?,?,?,?)',
-                         (key, None if value is None else encode(value), reviewer, note, now))
+            self._set_setting(conn, key, value, reviewer, note)
+            if key == 'weights' or key.startswith('weights:role:'):
+                conn.execute('DELETE FROM settings WHERE key=?', (f'feedback-weight-anchor:{key}',))
+
 
     def setting_history(self, key, limit=20):
         with self.connection() as conn:
             rows = conn.execute('SELECT * FROM settings_history WHERE key=? ORDER BY sequence DESC LIMIT ?',
                                 (key, limit)).fetchall()
-        return [dict(value=json.loads(r['value_json']) if r['value_json'] else None, reviewer=r['reviewer'],
+        return [dict(value=decode(r['value_json']) if r['value_json'] else None, reviewer=r['reviewer'],
                      note=r['note'], created_at=r['created_at']) for r in rows]
 
     def review_term(self, term, category, status, reviewer, code=None):
@@ -552,7 +642,7 @@ class SQLiteOrderStore:
             rows = conn.execute("""SELECT p.user_id, p.event_id, p.result_json FROM predictions p
                 JOIN (SELECT user_id, event_id, MAX(sequence) AS s FROM predictions GROUP BY user_id, event_id) m
                 ON m.user_id = p.user_id AND m.event_id = p.event_id AND m.s = p.sequence""").fetchall()
-        return {(r['user_id'], r['event_id']): json.loads(r['result_json']) for r in rows}
+        return {(r['user_id'], r['event_id']): decode(r['result_json']) for r in rows}
 
     # ── 审核助手 Agent 运行记录 ─────────────────────────────────────────────
 
@@ -570,13 +660,19 @@ class SQLiteOrderStore:
         with self.connection() as conn:
             row = conn.execute("""SELECT result_json FROM agent_runs WHERE prediction_id=?
                 ORDER BY sequence DESC LIMIT 1""", (prediction_id,)).fetchone()
-        return json.loads(row['result_json']) if row else None
+        return decode(row['result_json']) if row else None
 
     def save_dispatch_run(self, event_id, result):
-        """按岗位调查（一条工单一次）的记录。"""
+        """Persist the order review and its shared risk assessment in one transaction."""
         record = dict(result, run_id=str(uuid4()), event_id=event_id,
                       created_at=datetime.now(timezone.utc).isoformat())
         with self.connection() as conn:
+            urgency = record.get('urgency')
+            if record.get('engine') == 'openjiuwen_order' and urgency and not urgency.get('run_id'):
+                # Duty confirmation reuses the linked risk record without running the agent again.
+                record['urgency'] = dict(urgency, run_id=record['run_id'], event_id=event_id,
+                                         created_at=record['created_at'])
+                self._insert_urgency(conn, record['urgency'])
             conn.execute('INSERT INTO dispatch_runs (run_id,event_id,status,result_json,created_at) VALUES (?,?,?,?,?)',
                          (record['run_id'], event_id, record['status'], encode(record), record['created_at']))
         return record
@@ -585,22 +681,26 @@ class SQLiteOrderStore:
         with self.connection() as conn:
             row = conn.execute('SELECT result_json FROM dispatch_runs WHERE event_id=? ORDER BY sequence DESC LIMIT 1',
                                (event_id,)).fetchone()
-        return json.loads(row['result_json']) if row else None
+        return decode(row['result_json']) if row else None
 
     def save_urgency_run(self, event_id, result):
         """紧急程度智能体的判断（一条工单一次）。"""
         record = dict(result, run_id=str(uuid4()), event_id=event_id,
                       created_at=datetime.now(timezone.utc).isoformat())
         with self.connection() as conn:
-            conn.execute('INSERT INTO urgency_runs (run_id,event_id,level,result_json,created_at) VALUES (?,?,?,?,?)',
-                         (record['run_id'], event_id, record.get('level'), encode(record), record['created_at']))
+            self._insert_urgency(conn, record)
         return record
+
+    @staticmethod
+    def _insert_urgency(conn, record):
+        conn.execute('INSERT INTO urgency_runs (run_id,event_id,level,result_json,created_at) VALUES (?,?,?,?,?)',
+                     (record['run_id'], record['event_id'], record.get('level'), encode(record), record['created_at']))
 
     def latest_urgency_run(self, event_id):
         with self.connection() as conn:
             row = conn.execute('SELECT result_json FROM urgency_runs WHERE event_id=? ORDER BY sequence DESC LIMIT 1',
                                (event_id,)).fetchone()
-        return json.loads(row['result_json']) if row else None
+        return decode(row['result_json']) if row else None
 
     def urgency_events(self):
         with self.connection() as conn:
@@ -626,12 +726,12 @@ class SQLiteOrderStore:
         with self.connection() as conn:
             row = conn.execute('SELECT result_json FROM consult_runs WHERE event_id=? ORDER BY sequence DESC LIMIT 1',
                                (event_id,)).fetchone()
-        return json.loads(row['result_json']) if row else None
+        return decode(row['result_json']) if row else None
 
     def latest_shift_run(self):
         with self.connection() as conn:
             row = conn.execute('SELECT result_json FROM shift_runs ORDER BY sequence DESC LIMIT 1').fetchone()
-        return json.loads(row['result_json']) if row else None
+        return decode(row['result_json']) if row else None
 
     def latest_dispatch_runs(self, limit=200):
         """Latest role-dispatch run of each order, newest first."""
@@ -639,7 +739,7 @@ class SQLiteOrderStore:
             rows = conn.execute("""SELECT d.result_json FROM dispatch_runs d
                 JOIN (SELECT event_id, MAX(sequence) AS s FROM dispatch_runs GROUP BY event_id) m
                 ON m.event_id = d.event_id AND m.s = d.sequence ORDER BY d.sequence DESC LIMIT ?""", (limit,)).fetchall()
-        return [json.loads(r['result_json']) for r in rows]
+        return [decode(r['result_json']) for r in rows]
 
     def dispatched_events(self):
         with self.connection() as conn:
