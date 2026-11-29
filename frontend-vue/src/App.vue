@@ -47,7 +47,7 @@ const modal = ref(null)
 const modalKind = ref('confirm')
 const modalError = ref('')
 const target = ref(null)
-const form = reactive({ comment: '', score: 0, type: 'personal', title: '', content: '', level: '一般', unit: '#1' })
+const form = reactive({ comment: '', score: 0, type: 'personal', title: '', content: '', level: '普通', defect_status: 'unknown', unit: '#1' })
 const explanations = reactive({})
 const agentRuns = reactive({})
 const agentBatch = ref(null)
@@ -61,7 +61,7 @@ const engineLabel = { openjiuwen: '（openJiuwen ReActAgent 驱动）',
 const agentPending = computed(() => rows.value.filter(r => needsReview(r) && !r.agent_review).length)
 
 const needsReview = r => r.effective_result.review_status === 'pending' && !!r.latest_prediction.triage?.needs_review
-const level = r => r.latest_prediction.effective_level || r.order.level
+const level = r => r.latest_prediction.display_result || r.latest_prediction.effective_level || r.order.level || '待确认'
 const filtered = computed(() => {
   const term = search.value.trim().toLowerCase()
   const result = rows.value.filter(r =>
@@ -234,9 +234,8 @@ watch(selected, row => {
     getDispatch(eid).then(r => { dispatchRuns[eid] = r }).catch(() => {})
   }
 })
-// 按岗位调查：一条工单一次，各岗位代理并行判断推给谁
 const dispatchRuns = reactive({})
-const decisionClass = { must: 'push', reference: 'push', none: 'no_push' }
+const selectedReview = computed(() => selected.value && dispatchRuns[selected.value.order.event_id])
 async function dispatchOrder(row) {
   const eid = row.order.event_id
   dispatchRuns[eid] = { status: 'loading' }
@@ -274,7 +273,8 @@ async function openModal(kind, row = selected.value) {
   form.type = row?.effective_result.push_type ?? 'personal'
   form.title = ''
   form.content = ''
-  form.level = '一般'
+  form.level = '普通'
+  form.defect_status = 'unknown'
   form.unit = '#1'
   await nextTick()
   modal.value.showModal()
@@ -287,7 +287,7 @@ async function save() {
     if (modalKind.value === 'create') {
       const result = await predict({
         order: { event_id: `MANUAL-${crypto.randomUUID()}`, title: form.title.trim(), content: form.content.trim(),
-          level: form.level, unit_no: form.unit || null },
+          level: form.defect_status === 'absent' ? null : (form.level || null), defect_status: form.defect_status, unit_no: form.unit || null },
         user_id: userId.value,
       })
       selectedId.value = result.event_id
@@ -298,8 +298,11 @@ async function save() {
         body.corrected_score = Number(form.score)
         body.corrected_push_type = form.type
       }
-      await submitFeedback(target.value.predictionId, body)
+      const feedback = await submitFeedback(target.value.predictionId, body)
       notice.value = modalKind.value === 'confirm' ? '已确认原模型结果，反馈已保存。' : '人工修改已保存，原模型结果保留在历史中。'
+      if (feedback?.weight_update?.status === 'updated') {
+        notice.value += (feedback.weight_update.role || '全局') + '的四维权重已更新，下次匹配生效。'
+      }
     }
     saved = true
   } catch (e) {
@@ -386,7 +389,7 @@ onMounted(() => {
           <button v-if="agentBatch" @click="agentBatch.stop = true" :disabled="agentBatch.stop">{{ agentBatch.stop ? '正在停止…' : `停止预审（${agentBatch.done}/${agentBatch.total}）` }}</button>
           <div v-else class="agent-batch" :title="llm?.enabled ? '' : '配置大模型后可用'">
             <label>预审<input v-model.number="agentLimit" type="number" min="1" :max="Math.max(1, agentPending)" step="1" aria-label="预审条数" :disabled="busy || loading || !llm?.enabled || !agentPending" />条</label>
-            <button @click="preReviewFocus" :disabled="busy || loading || !llm?.enabled || !agentPending">助手预审重点工单（待预审 {{ agentPending }}）</button>
+            <button @click="preReviewFocus" :disabled="busy || loading || !llm?.enabled || !agentPending">复核本人的重点推送（待审 {{ agentPending }}）</button>
           </div>
           <button class="primary" @click="openModal('create', null)" :disabled="busy || loading">新建工单并预测</button>
         </div>
@@ -415,7 +418,7 @@ onMounted(() => {
                 <tr v-for="row in pageRows" :key="row.order.event_id" :class="[row.effective_result.push_type, { selected: selectedId === row.order.event_id }]">
                   <td class="order-cell">
                     <div class="order-meta">
-                      <span class="level" :class="{ urgent: level(row) === '紧急', raised: level(row) !== row.order.level }">{{ level(row) !== row.order.level ? `${row.order.level}→${level(row)}` : row.order.level }}</span>
+                      <span class="level" :class="{ urgent: level(row) === '紧急', raised: level(row) !== row.order.level }">{{ level(row) }}</span>
                       <span class="eid">{{ row.order.event_id }}</span>
                       <span v-if="needsReview(row)" class="focus-dot" title="需重点审核">需重点审核</span>
                     </div>
@@ -510,66 +513,78 @@ onMounted(() => {
                 <p v-else-if="agentRuns[selected.latest_prediction.prediction_id]?.status === 'error'" class="message error">调查失败：{{ agentRuns[selected.latest_prediction.prediction_id].error }}</p>
                 <template v-else>
                   <p class="fine">让审核助手像值班工程师一样自主调查这条推送：查评分构成、用户画像、相似工单的人工结论、你过去的审核习惯，再给出建议和证据。</p>
-                  <button @click="investigate(selected)" :disabled="!llm?.enabled || busy">让审核助手调查</button>
+                  <button @click="investigate(selected)" :disabled="!llm?.enabled || busy">复核这条个人推送</button>
                   <p v-if="!llm?.enabled" class="fine">配置大模型后可用。</p>
                 </template>
               </section>
               <section class="fp-section agent" aria-label="这条工单推给谁">
-                <h3>这条工单推给谁（按岗位调查）</h3>
-                <template v-if="['ok', 'partial'].includes(dispatchRuns[selected.order.event_id]?.status)">
-                  <div class="team-block" :class="{ challenged: dispatchRuns[selected.order.event_id].level === '紧急' }">
-                    <b>紧急程度</b>
-                    <span>推送按「{{ dispatchRuns[selected.order.event_id].level }}」<template v-if="dispatchRuns[selected.order.event_id].level !== dispatchRuns[selected.order.event_id].filed_level">（填报为{{ dispatchRuns[selected.order.event_id].filed_level }}，等级复核已上调）</template></span>
-                    <ul v-if="dispatchRuns[selected.order.event_id].urgency">
-                      <li>紧急程度智能体：{{ dispatchRuns[selected.order.event_id].urgency.level }}<template v-if="dispatchRuns[selected.order.event_id].urgency.level_span">，原文依据“{{ dispatchRuns[selected.order.event_id].urgency.level_span }}”</template></li>
-                      <li v-for="e in dispatchRuns[selected.order.event_id].escalations || []" :key="e.span">岗位代理上报：{{ e.level }}，原文“{{ e.span }}”</li>
-                      <li v-if="dispatchRuns[selected.order.event_id].urgency.reason" class="fine">{{ dispatchRuns[selected.order.event_id].urgency.reason }}</li>
-                    </ul>
+                <h3>工单接收范围审核</h3>
+                <template v-if="selectedReview?.people">
+                  <p v-if="selectedReview.engine === 'openjiuwen_roles'" class="fine">历史记录 · 按岗位并行调查</p>
+                  <p>推送等级 {{ selectedReview.level || '无已确认等级' }}。审核建议 {{ selectedReview.urgency?.level || '无已确认等级' }}。</p>
+                  <p v-if="selectedReview.urgency?.reason">{{ selectedReview.urgency.reason }}</p>
+                  <p v-if="selectedReview.urgency?.level_span" class="fine">原文“{{ selectedReview.urgency.level_span }}”</p>
+                  <div v-if="selectedReview.suspected_emergency?.status === 'pending'" class="message warning">
+                    <p>疑似紧急，待值班人员确认。确认后有 {{ selectedReview.suspected_emergency.would_notify.length }} 名本机组人员列为必须推送。</p>
+                    <p v-if="selectedReview.suspected_emergency.local_priority_suggestion">本地判级建议紧急，原文依据：“{{ selectedReview.suspected_emergency.local_priority_suggestion.evidence }}”。下方岗位判断对应当前生效等级。</p>
+                    <button @click="decideEmergency(selected, true)" :disabled="busy">确认为紧急</button>
+                    <button @click="decideEmergency(selected, false)" :disabled="busy">不是紧急</button>
                   </div>
-                  <div v-if="dispatchRuns[selected.order.event_id].suspected_emergency?.status === 'pending'" class="message warning">
-                    <p><b>疑似紧急，请值班人员确认。</b>紧急程度智能体判为紧急，等级复核没有。确认后按规程推送本机组各专业 {{ dispatchRuns[selected.order.event_id].suspected_emergency.would_notify.length }} 人。</p>
-                    <div class="row-actions">
-                      <button class="primary" @click="decideEmergency(selected, true)" :disabled="busy">确认为紧急</button>
-                      <button @click="decideEmergency(selected, false)" :disabled="busy">不是紧急</button>
-                    </div>
+                  <p v-else-if="selectedReview.suspected_emergency?.reviewer" class="fine">{{ selectedReview.suspected_emergency.reviewer }} 已{{ selectedReview.suspected_emergency.status === 'confirmed' ? '确认为紧急' : '判定为不紧急' }}。</p>
+                  <p v-if="selectedReview.fast_path?.triggered">已按紧急规程将本机组 {{ selectedReview.fast_path.people.length }} 人列为必须推送。</p>
+                  <div v-if="selectedReview.questions?.length" class="message warning">
+                    <b>待值班人员核实</b><ul><li v-for="q in selectedReview.questions" :key="q">{{ q }}</li></ul>
                   </div>
-                  <p v-else-if="['confirmed', 'rejected'].includes(dispatchRuns[selected.order.event_id].suspected_emergency?.status)" class="fine">疑似紧急已由 {{ dispatchRuns[selected.order.event_id].suspected_emergency.reviewer }} {{ dispatchRuns[selected.order.event_id].suspected_emergency.status === 'confirmed' ? '确认为紧急' : '判定为不紧急' }}。</p>
-                  <p v-if="dispatchRuns[selected.order.event_id].fast_path?.triggered" class="message error">紧急快速通道：按推送规程，已将本机组各专业 {{ dispatchRuns[selected.order.event_id].fast_path.people.length }} 人列为必须推送（不等岗位代理）。</p>
-                  <div v-if="myDispatch" class="verdict-row" :class="recClass[decisionClass[myDispatch.decision]] || ''">
-                    <strong>对你：{{ myDispatch.decision_label }}</strong>
-                    <span>{{ myDispatch.role }} · {{ myDispatch.relation_label }}{{ myDispatch.by_policy ? ' · 按规程（本机组紧急）' : '' }}</span>
-                  </div>
-                  <div v-for="(r, role) in dispatchRuns[selected.order.event_id].roles" :key="role" class="team-block">
+                  <p v-if="myDispatch"><b>对你</b> · {{ myDispatch.decision_label }}</p>
+                  <div v-for="(r, role) in selectedReview.roles" :key="role" class="team-block">
                     <b>{{ role }}</b>
-                    <template v-if="r.result">
-                      <span>本机组：{{ ({ must: '必须推送', reference: '可作参考', none: '不推送' })[r.result.decisions.own_unit.decision] || '需人工判断' }}；其他机组：{{ ({ must: '必须推送', reference: '可作参考', none: '不推送' })[r.result.decisions.other_units.decision] || '需人工判断' }}</span>
-                      <ul>
-                        <li v-for="(d, rel) in r.result.decisions" :key="rel" v-show="d.reason">{{ rel === 'own_unit' ? '本机组' : '其他机组' }}：{{ d.reason }}</li>
-                        <li v-for="e in r.result.evidence" :key="e.fact" class="fine">{{ e.fact }}<em v-if="e.unverified" class="unverified">未核实</em></li>
-                      </ul>
-                    </template>
-                    <span v-else>未给出判断（{{ r.error || '步数用完' }}），这个岗位的人需人工判断</span>
+                    <ul v-if="r.result">
+                      <li v-for="(d, rel) in r.result.decisions" :key="rel">{{ rel === 'own_unit' ? '本机组' : '其他机组' }} · {{ { must: '必须推送', reference: '可作参考', none: '不推送' }[d.decision] || '需人工判断' }} {{ d.reason }}</li>
+                      <li v-for="e in r.result.evidence" :key="e.fact" class="fine">{{ e.fact }} <em v-if="e.unverified">数字待核实</em></li>
+                    </ul>
+                    <p v-if="r.error" class="fine">需人工核对 · {{ r.error }}</p>
                   </div>
                   <ul class="dispatch">
-                    <li v-for="m in dispatchRuns[selected.order.event_id].missed" :key="'m' + m.user_id" class="missed">可能漏推：{{ m.name }}（{{ m.role }}，{{ m.relation_label }}，当前分 {{ m.current_score == null ? '未计算' : m.current_score.toFixed(2) }}）</li>
-                    <li v-for="m in dispatchRuns[selected.order.event_id].extra" :key="'e' + m.user_id" class="extra">可能多推：{{ m.name }}（{{ m.role }}，{{ m.relation_label }}，当前分 {{ m.current_score.toFixed(2) }}）</li>
+                    <li v-for="m in selectedReview.missed" :key="'m'+m.user_id" class="missed">可能漏推 · {{ m.name }}（{{ m.role }}，{{ m.relation_label }}）</li>
+                    <li v-for="m in selectedReview.extra" :key="'e'+m.user_id" class="extra">可能多推 · {{ m.name }}（{{ m.role }}，{{ m.relation_label }}）</li>
                   </ul>
-                  <p class="fine">共 {{ dispatchRuns[selected.order.event_id].people.length }} 人，建议推送 {{ dispatchRuns[selected.order.event_id].push_count }} 人；{{ Object.keys(dispatchRuns[selected.order.event_id].roles).length }} 个岗位代理并行调查，{{ dispatchRuns[selected.order.event_id].tool_calls }} 次工具调用，{{ (dispatchRuns[selected.order.event_id].duration_ms / 1000).toFixed(1) }} 秒。只是建议，不会修改任何分数。</p>
-                  <button class="text-button" @click="dispatchOrder(selected)" :disabled="busy">重新调查</button>
+                  <p class="fine">共 {{ selectedReview.people.length }} 人，建议推送 {{ selectedReview.push_count }} 人。{{ selectedReview.needs_human?.length || 0 }} 人待核对。</p>
+                  <details v-if="selectedReview.steps?.length">
+                    <summary>工具调用 · {{ selectedReview.tool_calls }} 次</summary>
+                    <ol><li v-for="(step, i) in selectedReview.steps" :key="i"><b>{{ step.label }}</b> <span>{{ step.summary }}</span></li></ol>
+                  </details>
+                  <p v-if="selectedReview.error" class="message error">{{ selectedReview.error }}</p>
+                  <button class="text-button" @click="dispatchOrder(selected)" :disabled="busy || !llm?.enabled">重新审核工单</button>
                 </template>
-                <p v-else-if="dispatchRuns[selected.order.event_id]?.status === 'loading'" class="agent-loading">各岗位代理正在并行调查这条工单…</p>
-                <p v-else-if="dispatchRuns[selected.order.event_id]?.status === 'error'" class="message error">调查失败：{{ dispatchRuns[selected.order.event_id].error }}</p>
-                <p v-else-if="dispatchRuns[selected.order.event_id]?.note" class="fine">{{ dispatchRuns[selected.order.event_id].note }}</p>
+                <p v-else-if="selectedReview?.status === 'loading'" class="agent-loading">正在复核紧急程度和接收范围…</p>
                 <template v-else>
-                  <p class="fine">推送按等级复核的等级（只能上调，须引用原文；紧急则按规程立即通知本机组各专业）；紧急程度智能体同时判断，它独自判为紧急时转值班人员确认。每个岗位一个智能体并行判断这条工单该推给本岗位哪些人（本机组 / 其他机组：必须推送、可作参考、不推送），和当前推送对比找出可能漏推和多推。一条工单只调查一次，人数增加不会增加调查次数。</p>
-                  <button @click="dispatchOrder(selected)" :disabled="!llm?.enabled || busy">按岗位调查</button>
+                  <p class="fine">{{ selectedReview?.error || selectedReview?.note || '一名审核智能体核对风险、岗位职责及原候选名单，标出漏推、多推和待确认的问题。' }}</p>
+                  <button @click="dispatchOrder(selected)" :disabled="!llm?.enabled || busy">审核工单接收范围</button>
                 </template>
               </section>
               <ConsultPanel :event-id="selected.order.event_id" :enabled="!!llm?.enabled" :busy="busy" />
+              <section v-if="selected.latest_prediction.defect_review" class="fp-block ai-review">
+                <h3>缺陷判断与处理优先级：{{ selected.latest_prediction.display_result }}</h3>
+                <p>缺陷：{{ { present: '有缺陷', absent: '无缺陷', unknown: '待确认' }[selected.latest_prediction.defect_review.status] }}</p>
+                <p>{{ selected.latest_prediction.defect_review.reason }}</p>
+                <p>建议优先级：{{ selected.latest_prediction.priority_review?.suggested_priority || '不适用／待确认' }}</p>
+                <p>{{ selected.latest_prediction.priority_review?.reason }}</p>
+                <p v-if="selected.latest_prediction.priority_review?.evidence">原文引文：“{{ selected.latest_prediction.priority_review.evidence }}”</p>
+                <small>填报优先级：{{ selected.order.level || '未指定' }}<template v-if="selected.order.legacy_level">（历史原值：{{ selected.order.legacy_level }}）</template></small>
+              </section>
               <section v-if="selected.latest_prediction.analysis?.level_review" class="fp-block ai-review">
                 <h3>AI 等级复核：{{ selected.latest_prediction.analysis.level_review.from_level }} 上调为 {{ selected.latest_prediction.analysis.level_review.to_level }}</h3>
                 <p>{{ selected.latest_prediction.analysis.level_review.reason }}</p>
                 <small>原文依据：“{{ selected.latest_prediction.analysis.level_review.evidence }}”</small>
+              </section>
+              <section v-if="selected.latest_prediction.analysis?.observations?.length" class="fp-block">
+                <h3>候选异常</h3>
+                <ul class="state-list">
+                  <li v-for="(issue, index) in selected.latest_prediction.analysis.observations" :key="index">
+                    <b>{{ issue.device_name || '设备待确认' }}</b> {{ issue.problem }}
+                    <small>原文：“{{ issue.evidence }}”</small>
+                  </li>
+                </ul>
               </section>
               <section v-if="selected.latest_prediction.analysis?.states?.length" class="fp-block" aria-label="功能状态">
                 <h3>功能状态（工单理解）</h3>
@@ -664,7 +679,7 @@ onMounted(() => {
           <p class="fine">使用当前{{ profile.role }}的画像（模拟基础兴趣加上行为数据）计算匹配分。</p>
           <label>工单标题<input v-model="form.title" required maxlength="500" placeholder="例如：汽轮机轴承振动异常" /></label>
           <label>工单正文<textarea v-model="form.content" maxlength="20000" rows="4" placeholder="填写设备、异常现象等原始信息"></textarea></label>
-          <div class="form-grid"><label>等级<select v-model="form.level"><option>一般</option><option>重要</option><option>紧急</option><option>建议</option></select></label><label>机组<select v-model="form.unit"><option value="">未填写</option><option>#1</option><option>#2</option><option>#3</option><option>#4</option></select></label></div>
+          <div class="form-grid"><label>缺陷判断<select v-model="form.defect_status"><option value="unknown">待确认</option><option value="present">有缺陷</option><option value="absent">无缺陷（正常）</option></select></label><label>填报优先级<select v-model="form.level" :disabled="form.defect_status === 'absent'"><option value="">未指定</option><option>普通</option><option>高</option><option>紧急</option></select></label><label>机组<select v-model="form.unit"><option value="">未填写</option><option>#1</option><option>#2</option><option>#3</option><option>#4</option></select></label></div>
         </template>
         <template v-else>
           <p class="modal-order">{{ target?.title }}</p>

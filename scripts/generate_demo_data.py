@@ -58,7 +58,7 @@ def generate(count=320, seed=20260909):
 
     orders = []
     start = datetime(2026, 8, 1, 8, tzinfo=timezone(timedelta(hours=8)))
-    levels = ['一般'] * 8 + ['重要'] * 4 + ['紧急'] * 2 + ['建议'] * 2
+    levels = ['普通'] * 8 + ['高'] * 4 + ['紧急'] * 2 + ['普通'] * 2
     for i in range(count):
         device_index = i % len(SCENARIOS)
         _, name, mfr, _, variants = SCENARIOS[device_index]
@@ -83,7 +83,7 @@ def generate(count=320, seed=20260909):
             row['unit_id'] = None
         if i % 79 == 0:
             row.update(device_type_id=None, manufacturer_id=None, model_id=None,
-                       kks_code=None, unit_id=None, event_type=None, level='建议',
+                       kks_code=None, unit_id=None, event_type=None, level='普通',
                        title=f"【模拟】待补充记录 {i + 1:03d}",
                        content="本条为虚构演示工单，设备和异常描述暂缺，等待人工补充。")
         orders.append(row)

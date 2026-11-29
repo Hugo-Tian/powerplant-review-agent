@@ -146,7 +146,7 @@ def case_library(rng, n, maint):
 
 
 def orders_large(rng, n):
-    levels = ["一般"] * 8 + ["重要"] * 4 + ["紧急"] + ["建议"] * 2
+    levels = ["普通"] * 8 + ["高"] * 4 + ["紧急"] + ["普通"] * 2
     start = datetime(2026, 9, 1, 8, tzinfo=timezone(timedelta(hours=8)))
     out = []
     for i in range(n):

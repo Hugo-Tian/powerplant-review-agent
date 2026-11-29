@@ -60,7 +60,7 @@ async function batchDispatch() {
       batch.value.extra += out.reviewed.reduce((n, r) => n + r.extra, 0)
       if (!out.reviewed.length || !out.remaining) break
     }
-    notice.value = `按岗位调查了 ${batch.value.done} 条工单：发现可能漏推 ${batch.value.missed} 人次、可能多推 ${batch.value.extra} 人次。`
+    notice.value = `已审核 ${batch.value.done} 条工单：发现可能漏推 ${batch.value.missed} 人次、可能多推 ${batch.value.extra} 人次。`
     data.value = await fetchDispatchOverview()
   })
   batch.value = null
@@ -80,7 +80,7 @@ onMounted(refresh)
     <section class="learn-section" aria-labelledby="s-title">
       <header>
         <h2 id="s-title">待确认的疑似紧急<span v-if="data?.suspected.length" class="count-badge">{{ data.suspected.length }}</span></h2>
-        <p>紧急程度智能体（或岗位代理）判为紧急、或工单理解判为功能失效，但等级复核没有判出紧急的工单，不会自动推给所有人。请判断：确认后按推送规程推送本机组各专业。</p>
+        <p>审核发现紧急线索或设备功能失效时，请核对原文并确认。确认为紧急后，本机组各专业列为必须推送。</p>
       </header>
       <p v-if="data && !data.suspected.length" class="empty-line">现在没有待确认的疑似紧急。</p>
       <article v-for="s in data?.suspected || []" :key="s.event_id" class="duty-card warning-card" :aria-label="`疑似紧急 ${s.title}`">
@@ -95,6 +95,7 @@ onMounted(refresh)
         </ul>
         <p v-if="s.urgency_span">原文依据：“{{ s.urgency_span }}”</p>
         <p v-if="s.urgency_reason" class="fine">{{ s.urgency_reason }}</p>
+        <p v-if="s.local_priority_suggestion">本地判级建议紧急，原文依据：“{{ s.local_priority_suggestion.evidence }}”</p>
         <p v-for="r in s.by_roles" :key="r.span" class="fine">岗位代理上报：{{ r.level }}，原文“{{ r.span }}”</p>
         <p v-for="f in s.by_states || []" :key="f.object + f.span" class="fine">工单理解判为失效：{{ f.object }}，原文“{{ f.span }}”</p>
         <p>确认后通知：{{ s.would_notify.length ? people(s.would_notify) : '本系统中没有负责该机组的人员' }}</p>
@@ -129,17 +130,17 @@ onMounted(refresh)
 
     <section class="learn-section" aria-labelledby="b-title">
       <header>
-        <h2 id="b-title">按岗位调查</h2>
-        <p>一条工单只调查一次：每个岗位一个智能体并行判断该推给本岗位哪些人，再和当前推送对比找出漏推、多推。</p>
+        <h2 id="b-title">工单审核</h2>
+        <p>每张工单由一个智能体核对风险与所有在册岗位，对照候选名单找出漏推和多推。</p>
       </header>
       <div v-if="data" class="readouts">
-        <div><strong>{{ data.todo }}</strong><span>有人被标为重点审核、还没按岗位调查的工单</span></div>
-        <div><strong>{{ data.dispatched }}</strong><span>已按岗位调查的工单</span></div>
+        <div><strong>{{ data.todo }}</strong><span>有人被标为重点审核、尚未审核的工单</span></div>
+        <div><strong>{{ data.dispatched }}</strong><span>已审核的工单</span></div>
       </div>
       <div class="row-buttons tight batch-row">
         <label>本次调查<input v-model="batchLimit" type="number" min="1" max="30" aria-label="本次调查条数" />条</label>
         <button class="primary" @click="batchDispatch" :disabled="!!busy || !data?.todo || !llm?.enabled">
-          {{ batch ? `正在调查 ${batch.done} / ${batch.total}…` : '批量按岗位调查' }}
+          {{ batch ? `正在调查 ${batch.done} / ${batch.total}…` : '批量审核工单' }}
         </button>
         <button v-if="batch" class="text-button" @click="batch.stop = true">本批完成后停止</button>
       </div>
@@ -147,7 +148,7 @@ onMounted(refresh)
     </section>
 
     <section class="learn-section" aria-labelledby="f-title">
-      <header><h2 id="f-title">最近的调查发现</h2><p>按岗位调查与系统当前推送不一致的地方，点工单标题到工作台查看详情和证据。</p></header>
+      <header><h2 id="f-title">最近的调查发现</h2><p>工单审核与原候选名单不一致的地方，点工单标题到工作台查看详情和证据。</p></header>
       <p v-if="data && !data.findings.length" class="empty-line">还没有发现漏推或多推。</p>
       <table v-else-if="data" class="duty-table">
         <thead><tr><th>工单</th><th>等级</th><th>可能漏推</th><th>可能多推</th><th>时间</th></tr></thead>
@@ -164,7 +165,7 @@ onMounted(refresh)
     </section>
 
     <section class="learn-section" aria-labelledby="p-title">
-      <header><h2 id="p-title">紧急快速通道记录</h2><p>等级为紧急时，按推送规程立即推送本机组各专业，不等岗位代理。</p></header>
+      <header><h2 id="p-title">紧急快速通道记录</h2><p>等级为紧急时，按推送规程立即推送本机组各专业。</p></header>
       <p v-if="data && !data.fast_path.length" class="empty-line">还没有走过快速通道的工单。</p>
       <ul class="duty-list">
         <li v-for="f in data?.fast_path || []" :key="f.event_id">

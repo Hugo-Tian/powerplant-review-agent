@@ -107,9 +107,9 @@ onMounted(loadAll)
     </section>
 
     <section class="learn-section" aria-labelledby="w-title">
-      <header><h2 id="w-title">{{ role }}的四维评分权重</h2><p>每个岗位可以有自己的权重；没有单独设置时使用全局权重。系统用该岗位的人工审核结果反推一组更贴近人工判断的权重，只给建议，你批准后才生效。</p></header>
+      <header><h2 id="w-title">{{ role }}的四维评分权重</h2><p>每个岗位可以有自己的权重；没有单独设置时使用全局权重。保存人工校验后，系统按该岗位的有效反馈自动小幅校准权重。也可手动计算并应用建议权重。</p></header>
       <div v-if="weights" class="weights">
-        <div class="weights-head"><span>当前生效：{{ weights.source === 'role' ? '本岗位专属权重' : weights.source === 'learned' ? '全局权重（经人工批准的学习结果）' : '默认权重' }}</span><span v-if="weights.updated_at">{{ formatTime(weights.updated_at) }}</span></div>
+        <div class="weights-head"><span>当前生效：{{ weights.source === 'role' ? '本岗位专属权重' : weights.source === 'learned' ? '全局权重（反馈校准或人工设定）' : '默认权重' }}</span><span v-if="weights.updated_at">{{ formatTime(weights.updated_at) }}</span></div>
         <div v-for="(label, key) in dims" :key="key" class="weight-row">
           <span>{{ label }}</span>
           <div class="pair">

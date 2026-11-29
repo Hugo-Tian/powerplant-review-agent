@@ -38,7 +38,7 @@ SETS = {
 RECIPIENTS = [("synthetic-turbine", "汽轮机专工"), ("synthetic-electric", "电气专工"), ("synthetic-boiler", "锅炉专工")]
 UNIT = "#1"
 PUSH_CHOICES = ["必须推送", "可以推送", "不必推送", "拿不准"]
-LEVEL_CHOICES = ["紧急", "重要", "一般", "建议", "拿不准"]
+LEVEL_CHOICES = ["紧急", "高", "普通", "普通", "拿不准"]
 SURE_CHOICES = ["高", "中", "低"]
 EXPERT_ROWS = 20
 
