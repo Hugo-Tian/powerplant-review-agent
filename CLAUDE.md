@@ -96,6 +96,10 @@ _legacy/                 archived PostgreSQL/React app
 | `LLM_THINKING` | `disabled` sends DeepSeek `{"thinking": {"type": "disabled"}}` |
 | `AGENT_ENGINE` | `openjiuwen_team` (alias `team`) / `openjiuwen` / `builtin`; empty = openjiuwen if installed |
 | `OPENJIUWEN_LOG_LEVEL` | openJiuwen console log level (default WARNING) |
+| `PRIORITY14B_API_URL`, `PRIORITY14B_MODEL`, `PRIORITY14B_TIMEOUT` | local 14B three-grade priority service URL, model name, timeout |
+| `R4_API_URL`, `R4_MODEL`, `R4_TIMEOUT` | local R4 extractor service URL, model name, timeout |
+| `LLAMAFACTORY_DIR`, `LLAMAFACTORY_CLI` | LLaMA Factory root & CLI path for `start_r4_demo.ps1` |
+| `API_AUTH_ENABLED`, `API_AUTH_TOKENS` | optional role-based auth guard (`token1:admin,token2:duty`), disabled by default |
 
 On Windows these are set in `llm.env.bat` (git-ignored, template `llm.env.example.bat`), loaded by `start_demo.bat` (called by full path: with `NoDefaultCurrentDirectoryInExePath` set, as in Claude Code sessions, cmd does not run files from the current directory). `start_demo.bat showcase` starts on `data/demo_showcase.sqlite3`, built by `scripts/make_showcase_db.py --env-file llm.env.bat` (copy of the demo DB + 6 prepared hard cases with single-agent review and urgency + role dispatch already run). Tests inject a fake client via `create_app(..., llm_config=..., llm_client=LLMClient(cfg, httpx.MockTransport(...)))`.
 

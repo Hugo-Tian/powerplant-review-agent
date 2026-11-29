@@ -1,7 +1,9 @@
 """Run the R4 LoRA with its evaluated prompt and retain grounded observations."""
+from __future__ import annotations
 
-import json
 from dataclasses import dataclass, field
+import json
+import os
 
 import httpx
 
@@ -29,23 +31,60 @@ class R4Analysis(OrderAnalysis):
 
 
 class R4Extractor:
-    def __init__(self, api_url: str, *, transport: httpx.BaseTransport | None = None):
-        self.url = api_url.rstrip("/") + "/chat/completions"
-        self.client = httpx.Client(timeout=45, transport=transport, trust_env=False)
+    def __init__(
+        self,
+        api_url: str,
+        *,
+        model: str = MODEL,
+        timeout: float = 45.0,
+        transport: httpx.BaseTransport | None = None,
+    ):
+        self.api_url = api_url.rstrip("/")
+        self.url = self.api_url + "/chat/completions"
+        self.model = model
+        self.timeout = timeout
+        self.client = httpx.Client(timeout=timeout, transport=transport, trust_env=False)
+
+    @classmethod
+    def from_env(cls) -> "R4Extractor | None":
+        url = os.getenv("R4_API_URL", "").strip()
+        if not url:
+            return None
+        model = os.getenv("R4_MODEL", MODEL).strip() or MODEL
+        try:
+            timeout = float(os.getenv("R4_TIMEOUT", "45"))
+        except ValueError:
+            timeout = 45.0
+        return cls(url, model=model, timeout=timeout)
+
+    def health_check(self, timeout: float = 3.0) -> dict:
+        try:
+            response = self.client.get(self.api_url + "/models", timeout=timeout)
+            response.raise_for_status()
+            models = [m.get("id") for m in response.json().get("data", []) if isinstance(m, dict)]
+            return {"ok": True, "api_url": self.api_url, "model": self.model, "available_models": models}
+        except (httpx.HTTPError, ValueError, TypeError) as exc:
+            return {"ok": False, "api_url": self.api_url, "model": self.model, "error": str(exc)}
 
     def analyze(self, text: str, level: str | None) -> R4Analysis:
         user = f"{PROMPT}\n【工单原文】\n{text}\n\n【预填优先级】{level or '未填写'}"
         try:
-            response = self.client.post(self.url, json={
-                "model": MODEL, "messages": [{"role": "user", "content": user}],
-                "max_tokens": 512, "temperature": 0.01, "top_p": 0.7,
-            })
+            response = self.client.post(
+                self.url,
+                json={
+                    "model": self.model,
+                    "messages": [{"role": "user", "content": user}],
+                    "max_tokens": 512,
+                    "temperature": 0.01,
+                    "top_p": 0.7,
+                },
+            )
             response.raise_for_status()
             result = json.loads(response.json()["choices"][0]["message"]["content"])
             if not isinstance(result, dict) or not isinstance(result.get("issues"), list):
                 raise ValueError("模型未返回异常列表")
         except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError):
-            return R4Analysis(status="error", model=MODEL, error="本地 R4 服务未返回有效的工单分析")
+            return R4Analysis(status="error", model=self.model, error="本地 R4 服务未返回有效的工单分析")
 
         observations = []
         for issue in result["issues"]:
@@ -55,9 +94,11 @@ class R4Extractor:
             if not isinstance(quote, str) or not quote.strip() or quote not in text:
                 continue
             device, problem = issue.get("device_name"), issue.get("problem")
-            observations.append({
-                "device_name": device if isinstance(device, str) else None,
-                "problem": problem if isinstance(problem, str) else None,
-                "evidence": quote,
-            })
-        return R4Analysis(status="ok", model=MODEL, observations=observations)
+            observations.append(
+                {
+                    "device_name": device if isinstance(device, str) else None,
+                    "problem": problem if isinstance(problem, str) else None,
+                    "evidence": quote,
+                }
+            )
+        return R4Analysis(status="ok", model=self.model, observations=observations)
