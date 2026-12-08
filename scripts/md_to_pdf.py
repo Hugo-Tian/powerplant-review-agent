@@ -179,9 +179,10 @@ def build_html(title: str, subtitle: str, lang_label: str, author_line: str, bod
     -webkit-print-color-adjust: exact;
   }}
   .top-bar {{
-    height: 6px;
+    height: 5px;
     background: #0f5c4d;
-    margin: -16mm -15mm 10px -15mm;
+    border-radius: 2px;
+    margin: 0 0 10px 0;
   }}
   .doc-meta-row {{
     display: flex;
@@ -299,6 +300,10 @@ def build_html(title: str, subtitle: str, lang_label: str, author_line: str, bod
     font-weight: 700;
     padding: 6px 7px;
     border: 1px solid #0f5c4d;
+  }}
+  thead th code {{
+    background: rgba(255, 255, 255, 0.18);
+    color: #ffffff;
   }}
   tbody td {{
     padding: 5.5px 7px;
