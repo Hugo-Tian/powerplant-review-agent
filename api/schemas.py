@@ -290,6 +290,14 @@ class DispatchReviewInput(InputModel):
     understanding: dict | None = Field(default=None, description="可选的 v5 工单理解结果；所有非空引文必须逐字出现在已保存工单原文中")
 
 
+class MultiAgentReviewInput(InputModel):
+    mode: Literal["multi_tiered", "multi_full"] = Field(
+        default="multi_tiered",
+        description="multi_tiered：绿/黄/红三泳道按需升级；multi_full：全单走多智能体并行专家+安全否决+条件对抗复核",
+    )
+    understanding: dict | None = Field(default=None, description="可选的 v5 工单理解结果")
+
+
 class TermCandidate(BaseModel):
     term: str
     category: str

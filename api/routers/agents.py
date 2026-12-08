@@ -11,6 +11,7 @@ from api.schemas import (
     DispatchBatchInput,
     DispatchReviewInput,
     EmergencyConfirmInput,
+    MultiAgentReviewInput,
     ShiftReviewInput,
 )
 from core.agent import ReviewAgent, ReviewToolbox
@@ -197,6 +198,34 @@ def build_router(ctx: AppContext) -> APIRouter:
     def dispatch_review(event_id: str, body: DispatchReviewInput | None = None):
         return run_dispatch(event_id, understanding=body.understanding if body else None)
 
+    def run_multi_agent(event_id: str, *, mode: str = "multi_tiered", understanding: dict | None = None) -> dict:
+        order = ctx.find_order(event_id)
+        latest, users = ctx.dispatch_users(event_id)
+        prediction = ctx.apply_understanding(order, next(iter(latest.values()), None), understanding)
+        defect = ((prediction or {}).get("defect_review") or {}).get("status", order.get("defect_status"))
+        from core.agent_orchestrator import MultiAgentDispatchOrchestrator, classify_lane
+        lane = classify_lane(order, prediction, users)["lane"]
+        needs_llm = defect != "absent" and not (mode == "multi_tiered" and lane == "green")
+        if needs_llm and (off := ctx.agent_unavailable("多智能体协作审核")):
+            return off
+        tags = [t["code"] for t in (prediction or {}).get("tags", [])]
+        out = MultiAgentDispatchOrchestrator(ctx.analyzer.config, mode=mode).run(
+            order,
+            prediction,
+            users,
+            similar=lambda k: ctx.similarity_index().query(order_text(order), tags, exclude=event_id, k=k),
+            feedback_rows=ctx.store.feedback_rows,
+            unit_orders=ctx.store.all_orders,
+            tags_by_event=ctx.store.latest_tags_by_event,
+        )
+        return ctx.store.save_dispatch_run(event_id, out)
+
+    @router.post("/orders/{event_id}/multi-agent-review", tags=["审核助手"],
+                 summary="分层多智能体协作审核：绿道免审 / 黄道单 Agent / 红道并行专家 + 安全守门员 + 条件对抗复核")
+    def multi_agent_review(event_id: str, body: MultiAgentReviewInput | None = None):
+        cfg = body or MultiAgentReviewInput()
+        return run_multi_agent(event_id, mode=cfg.mode, understanding=cfg.understanding)
+
     @router.post("/orders/{event_id}/emergency-confirm", tags=["审核助手"],
                  dependencies=[Depends(require_roles("duty", "admin"))],
                  summary="值班人员确认或否定“疑似紧急”：确认后按规程推送本机组各专业（只由代码重算，不调用大模型）")
@@ -334,6 +363,20 @@ def build_router(ctx: AppContext) -> APIRouter:
             latest = ctx.store.latest_for_event(event_id)
             ctx.apply_understanding(order, next(iter(latest.values()), None), understanding)
         return ctx.tasks.submit("dispatch_review", event_id, lambda: run_dispatch(event_id, understanding=understanding))
+
+    @router.post("/tasks/multi-agent-review/{event_id}", response_model=AsyncTaskRecord, status_code=202,
+                 tags=["异步任务"], summary="异步提交分层多智能体协作审核任务，立即返回 task_id")
+    def submit_multi_agent_task(event_id: str, body: MultiAgentReviewInput | None = None):
+        order = ctx.find_order(event_id)
+        cfg = body or MultiAgentReviewInput()
+        if cfg.understanding is not None:
+            latest = ctx.store.latest_for_event(event_id)
+            ctx.apply_understanding(order, next(iter(latest.values()), None), cfg.understanding)
+        return ctx.tasks.submit(
+            "multi_agent_review",
+            event_id,
+            lambda: run_multi_agent(event_id, mode=cfg.mode, understanding=cfg.understanding),
+        )
 
     @router.post("/tasks/consult/{event_id}", response_model=AsyncTaskRecord, status_code=202,
                  tags=["异步任务"], summary="异步提交多专业会诊任务，立即返回 task_id")

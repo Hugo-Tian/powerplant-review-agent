@@ -1,0 +1,792 @@
+{
+  "model": "deepseek-flash",
+  "cases": 24,
+  "results": {
+    "single": {
+      "mode": "single",
+      "orders": 24,
+      "role_agree": 66,
+      "role_total": 72,
+      "role_accuracy": 0.9167,
+      "order_exact_agree": 20,
+      "missed_push": 3,
+      "false_push": 0,
+      "needs_human": 3,
+      "avg_prompt_tokens": 11786.1,
+      "avg_completion_tokens": 1469.0,
+      "avg_total_tokens": 13255.2,
+      "avg_model_calls": 3.88,
+      "median_latency_sec": 9.64,
+      "lanes": {},
+      "critic_triggered": 0,
+      "per_order": [
+        {
+          "event_id": "HOLD-A01",
+          "status": "ok",
+          "lane": "single",
+          "critic_triggered": false,
+          "tokens": 13494,
+          "calls": 4,
+          "elapsed_sec": 13.08,
+          "all_match": true
+        },
+        {
+          "event_id": "HOLD-A02",
+          "status": "ok",
+          "lane": "single",
+          "critic_triggered": false,
+          "tokens": 21908,
+          "calls": 5,
+          "elapsed_sec": 16.66,
+          "all_match": true
+        },
+        {
+          "event_id": "HOLD-A03",
+          "status": "ok",
+          "lane": "single",
+          "critic_triggered": false,
+          "tokens": 12921,
+          "calls": 4,
+          "elapsed_sec": 10.66,
+          "all_match": true
+        },
+        {
+          "event_id": "HOLD-B01",
+          "status": "ok",
+          "lane": "single",
+          "critic_triggered": false,
+          "tokens": 6874,
+          "calls": 2,
+          "elapsed_sec": 7.88,
+          "all_match": true
+        },
+        {
+          "event_id": "HOLD-B02",
+          "status": "ok",
+          "lane": "single",
+          "critic_triggered": false,
+          "tokens": 6560,
+          "calls": 2,
+          "elapsed_sec": 7.73,
+          "all_match": true
+        },
+        {
+          "event_id": "HOLD-C01",
+          "status": "partial",
+          "lane": "single",
+          "critic_triggered": false,
+          "tokens": 13601,
+          "calls": 4,
+          "elapsed_sec": 11.83,
+          "all_match": false
+        },
+        {
+          "event_id": "HOLD-C02",
+          "status": "ok",
+          "lane": "single",
+          "critic_triggered": false,
+          "tokens": 13682,
+          "calls": 4,
+          "elapsed_sec": 9.81,
+          "all_match": true
+        },
+        {
+          "event_id": "HOLD-D01",
+          "status": "partial",
+          "lane": "single",
+          "critic_triggered": false,
+          "tokens": 10880,
+          "calls": 3,
+          "elapsed_sec": 9.05,
+          "all_match": false
+        },
+        {
+          "event_id": "HOLD-D02",
+          "status": "ok",
+          "lane": "single",
+          "critic_triggered": false,
+          "tokens": 14007,
+          "calls": 4,
+          "elapsed_sec": 10.65,
+          "all_match": true
+        },
+        {
+          "event_id": "HOLD-D03",
+          "status": "ok",
+          "lane": "single",
+          "critic_triggered": false,
+          "tokens": 13005,
+          "calls": 4,
+          "elapsed_sec": 9.61,
+          "all_match": true
+        },
+        {
+          "event_id": "HOLD-E01",
+          "status": "ok",
+          "lane": "single",
+          "critic_triggered": false,
+          "tokens": 12719,
+          "calls": 4,
+          "elapsed_sec": 7.85,
+          "all_match": true
+        },
+        {
+          "event_id": "HOLD-E02",
+          "status": "ok",
+          "lane": "single",
+          "critic_triggered": false,
+          "tokens": 13661,
+          "calls": 4,
+          "elapsed_sec": 10.32,
+          "all_match": true
+        },
+        {
+          "event_id": "HOLD2-01",
+          "status": "ok",
+          "lane": "single",
+          "critic_triggered": false,
+          "tokens": 12971,
+          "calls": 4,
+          "elapsed_sec": 9.16,
+          "all_match": true
+        },
+        {
+          "event_id": "HOLD2-02",
+          "status": "ok",
+          "lane": "single",
+          "critic_triggered": false,
+          "tokens": 13433,
+          "calls": 4,
+          "elapsed_sec": 9.1,
+          "all_match": true
+        },
+        {
+          "event_id": "HOLD2-03",
+          "status": "ok",
+          "lane": "single",
+          "critic_triggered": false,
+          "tokens": 13301,
+          "calls": 4,
+          "elapsed_sec": 9.67,
+          "all_match": true
+        },
+        {
+          "event_id": "HOLD2-04",
+          "status": "ok",
+          "lane": "single",
+          "critic_triggered": false,
+          "tokens": 20886,
+          "calls": 6,
+          "elapsed_sec": 14.41,
+          "all_match": false
+        },
+        {
+          "event_id": "HOLD2-05",
+          "status": "ok",
+          "lane": "single",
+          "critic_triggered": false,
+          "tokens": 13488,
+          "calls": 4,
+          "elapsed_sec": 8.92,
+          "all_match": true
+        },
+        {
+          "event_id": "HOLD2-06",
+          "status": "ok",
+          "lane": "single",
+          "critic_triggered": false,
+          "tokens": 13044,
+          "calls": 4,
+          "elapsed_sec": 9.68,
+          "all_match": true
+        },
+        {
+          "event_id": "HOLD2-07",
+          "status": "ok",
+          "lane": "single",
+          "critic_triggered": false,
+          "tokens": 13018,
+          "calls": 4,
+          "elapsed_sec": 9.88,
+          "all_match": true
+        },
+        {
+          "event_id": "HOLD2-08",
+          "status": "ok",
+          "lane": "single",
+          "critic_triggered": false,
+          "tokens": 12353,
+          "calls": 4,
+          "elapsed_sec": 7.79,
+          "all_match": true
+        },
+        {
+          "event_id": "HOLD2-09",
+          "status": "ok",
+          "lane": "single",
+          "critic_triggered": false,
+          "tokens": 15210,
+          "calls": 4,
+          "elapsed_sec": 11.21,
+          "all_match": true
+        },
+        {
+          "event_id": "HOLD2-10",
+          "status": "ok",
+          "lane": "single",
+          "critic_triggered": false,
+          "tokens": 10432,
+          "calls": 3,
+          "elapsed_sec": 7.65,
+          "all_match": true
+        },
+        {
+          "event_id": "HOLD2-11",
+          "status": "ok",
+          "lane": "single",
+          "critic_triggered": false,
+          "tokens": 13381,
+          "calls": 4,
+          "elapsed_sec": 9.32,
+          "all_match": false
+        },
+        {
+          "event_id": "HOLD2-12",
+          "status": "ok",
+          "lane": "single",
+          "critic_triggered": false,
+          "tokens": 13295,
+          "calls": 4,
+          "elapsed_sec": 9.48,
+          "all_match": true
+        }
+      ]
+    },
+    "multi_tiered": {
+      "mode": "multi_tiered",
+      "orders": 24,
+      "role_agree": 61,
+      "role_total": 72,
+      "role_accuracy": 0.8472,
+      "order_exact_agree": 17,
+      "missed_push": 10,
+      "false_push": 0,
+      "needs_human": 1,
+      "avg_prompt_tokens": 15994.1,
+      "avg_completion_tokens": 1291.5,
+      "avg_total_tokens": 17285.5,
+      "avg_model_calls": 7.04,
+      "median_latency_sec": 2.67,
+      "lanes": {
+        "green": 12,
+        "yellow": 1,
+        "red": 11
+      },
+      "critic_triggered": 8,
+      "per_order": [
+        {
+          "event_id": "HOLD-A01",
+          "status": "ok",
+          "lane": "red",
+          "critic_triggered": true,
+          "tokens": 41539,
+          "calls": 16,
+          "elapsed_sec": 15.22,
+          "all_match": true
+        },
+        {
+          "event_id": "HOLD-A02",
+          "status": "ok",
+          "lane": "green",
+          "critic_triggered": false,
+          "tokens": 0,
+          "calls": 0,
+          "elapsed_sec": 0.0,
+          "all_match": true
+        },
+        {
+          "event_id": "HOLD-A03",
+          "status": "ok",
+          "lane": "green",
+          "critic_triggered": false,
+          "tokens": 0,
+          "calls": 0,
+          "elapsed_sec": 0.0,
+          "all_match": true
+        },
+        {
+          "event_id": "HOLD-B01",
+          "status": "ok",
+          "lane": "red",
+          "critic_triggered": true,
+          "tokens": 32117,
+          "calls": 13,
+          "elapsed_sec": 14.68,
+          "all_match": true
+        },
+        {
+          "event_id": "HOLD-B02",
+          "status": "ok",
+          "lane": "red",
+          "critic_triggered": true,
+          "tokens": 31723,
+          "calls": 13,
+          "elapsed_sec": 14.58,
+          "all_match": true
+        },
+        {
+          "event_id": "HOLD-C01",
+          "status": "partial",
+          "lane": "yellow",
+          "critic_triggered": false,
+          "tokens": 13781,
+          "calls": 4,
+          "elapsed_sec": 10.74,
+          "all_match": false
+        },
+        {
+          "event_id": "HOLD-C02",
+          "status": "ok",
+          "lane": "red",
+          "critic_triggered": true,
+          "tokens": 46481,
+          "calls": 17,
+          "elapsed_sec": 18.03,
+          "all_match": true
+        },
+        {
+          "event_id": "HOLD-D01",
+          "status": "ok",
+          "lane": "green",
+          "critic_triggered": false,
+          "tokens": 0,
+          "calls": 0,
+          "elapsed_sec": 0.0,
+          "all_match": false
+        },
+        {
+          "event_id": "HOLD-D02",
+          "status": "ok",
+          "lane": "green",
+          "critic_triggered": false,
+          "tokens": 0,
+          "calls": 0,
+          "elapsed_sec": 0.0,
+          "all_match": false
+        },
+        {
+          "event_id": "HOLD-D03",
+          "status": "ok",
+          "lane": "green",
+          "critic_triggered": false,
+          "tokens": 0,
+          "calls": 0,
+          "elapsed_sec": 0.0,
+          "all_match": true
+        },
+        {
+          "event_id": "HOLD-E01",
+          "status": "ok",
+          "lane": "green",
+          "critic_triggered": false,
+          "tokens": 0,
+          "calls": 0,
+          "elapsed_sec": 0.0,
+          "all_match": true
+        },
+        {
+          "event_id": "HOLD-E02",
+          "status": "ok",
+          "lane": "green",
+          "critic_triggered": false,
+          "tokens": 0,
+          "calls": 0,
+          "elapsed_sec": 0.0,
+          "all_match": true
+        },
+        {
+          "event_id": "HOLD2-01",
+          "status": "ok",
+          "lane": "green",
+          "critic_triggered": false,
+          "tokens": 0,
+          "calls": 0,
+          "elapsed_sec": 0.0,
+          "all_match": true
+        },
+        {
+          "event_id": "HOLD2-02",
+          "status": "ok",
+          "lane": "green",
+          "critic_triggered": false,
+          "tokens": 0,
+          "calls": 0,
+          "elapsed_sec": 0.0,
+          "all_match": true
+        },
+        {
+          "event_id": "HOLD2-03",
+          "status": "ok",
+          "lane": "green",
+          "critic_triggered": false,
+          "tokens": 0,
+          "calls": 0,
+          "elapsed_sec": 0.0,
+          "all_match": true
+        },
+        {
+          "event_id": "HOLD2-04",
+          "status": "ok",
+          "lane": "red",
+          "critic_triggered": true,
+          "tokens": 50369,
+          "calls": 20,
+          "elapsed_sec": 20.11,
+          "all_match": false
+        },
+        {
+          "event_id": "HOLD2-05",
+          "status": "ok",
+          "lane": "red",
+          "critic_triggered": true,
+          "tokens": 48949,
+          "calls": 20,
+          "elapsed_sec": 15.17,
+          "all_match": true
+        },
+        {
+          "event_id": "HOLD2-06",
+          "status": "ok",
+          "lane": "red",
+          "critic_triggered": false,
+          "tokens": 28296,
+          "calls": 14,
+          "elapsed_sec": 6.37,
+          "all_match": true
+        },
+        {
+          "event_id": "HOLD2-07",
+          "status": "ok",
+          "lane": "red",
+          "critic_triggered": true,
+          "tokens": 31557,
+          "calls": 13,
+          "elapsed_sec": 12.41,
+          "all_match": true
+        },
+        {
+          "event_id": "HOLD2-08",
+          "status": "ok",
+          "lane": "red",
+          "critic_triggered": true,
+          "tokens": 36253,
+          "calls": 15,
+          "elapsed_sec": 13.23,
+          "all_match": true
+        },
+        {
+          "event_id": "HOLD2-09",
+          "status": "ok",
+          "lane": "red",
+          "critic_triggered": false,
+          "tokens": 28896,
+          "calls": 12,
+          "elapsed_sec": 6.04,
+          "all_match": true
+        },
+        {
+          "event_id": "HOLD2-10",
+          "status": "ok",
+          "lane": "green",
+          "critic_triggered": false,
+          "tokens": 0,
+          "calls": 0,
+          "elapsed_sec": 0.0,
+          "all_match": false
+        },
+        {
+          "event_id": "HOLD2-11",
+          "status": "ok",
+          "lane": "green",
+          "critic_triggered": false,
+          "tokens": 0,
+          "calls": 0,
+          "elapsed_sec": 0.0,
+          "all_match": false
+        },
+        {
+          "event_id": "HOLD2-12",
+          "status": "ok",
+          "lane": "red",
+          "critic_triggered": false,
+          "tokens": 24892,
+          "calls": 12,
+          "elapsed_sec": 5.34,
+          "all_match": false
+        }
+      ]
+    },
+    "multi_full": {
+      "mode": "multi_full",
+      "orders": 24,
+      "role_agree": 57,
+      "role_total": 72,
+      "role_accuracy": 0.7917,
+      "order_exact_agree": 14,
+      "missed_push": 13,
+      "false_push": 0,
+      "needs_human": 2,
+      "avg_prompt_tokens": 31319.9,
+      "avg_completion_tokens": 2639.6,
+      "avg_total_tokens": 33959.5,
+      "avg_model_calls": 13.96,
+      "median_latency_sec": 12.86,
+      "lanes": {
+        "red": 24
+      },
+      "critic_triggered": 15,
+      "per_order": [
+        {
+          "event_id": "HOLD-A01",
+          "status": "ok",
+          "lane": "red",
+          "critic_triggered": true,
+          "tokens": 42540,
+          "calls": 16,
+          "elapsed_sec": 15.0,
+          "all_match": true
+        },
+        {
+          "event_id": "HOLD-A02",
+          "status": "partial",
+          "lane": "red",
+          "critic_triggered": true,
+          "tokens": 42523,
+          "calls": 16,
+          "elapsed_sec": 16.41,
+          "all_match": false
+        },
+        {
+          "event_id": "HOLD-A03",
+          "status": "ok",
+          "lane": "red",
+          "critic_triggered": false,
+          "tokens": 25234,
+          "calls": 12,
+          "elapsed_sec": 6.51,
+          "all_match": true
+        },
+        {
+          "event_id": "HOLD-B01",
+          "status": "ok",
+          "lane": "red",
+          "critic_triggered": true,
+          "tokens": 29748,
+          "calls": 12,
+          "elapsed_sec": 13.04,
+          "all_match": true
+        },
+        {
+          "event_id": "HOLD-B02",
+          "status": "ok",
+          "lane": "red",
+          "critic_triggered": true,
+          "tokens": 31925,
+          "calls": 13,
+          "elapsed_sec": 13.8,
+          "all_match": true
+        },
+        {
+          "event_id": "HOLD-C01",
+          "status": "ok",
+          "lane": "red",
+          "critic_triggered": false,
+          "tokens": 31204,
+          "calls": 13,
+          "elapsed_sec": 8.76,
+          "all_match": true
+        },
+        {
+          "event_id": "HOLD-C02",
+          "status": "ok",
+          "lane": "red",
+          "critic_triggered": true,
+          "tokens": 43649,
+          "calls": 16,
+          "elapsed_sec": 14.65,
+          "all_match": true
+        },
+        {
+          "event_id": "HOLD-D01",
+          "status": "ok",
+          "lane": "red",
+          "critic_triggered": true,
+          "tokens": 39947,
+          "calls": 15,
+          "elapsed_sec": 16.67,
+          "all_match": false
+        },
+        {
+          "event_id": "HOLD-D02",
+          "status": "ok",
+          "lane": "red",
+          "critic_triggered": true,
+          "tokens": 29820,
+          "calls": 12,
+          "elapsed_sec": 13.3,
+          "all_match": false
+        },
+        {
+          "event_id": "HOLD-D03",
+          "status": "ok",
+          "lane": "red",
+          "critic_triggered": true,
+          "tokens": 29218,
+          "calls": 12,
+          "elapsed_sec": 11.08,
+          "all_match": false
+        },
+        {
+          "event_id": "HOLD-E01",
+          "status": "ok",
+          "lane": "red",
+          "critic_triggered": false,
+          "tokens": 26547,
+          "calls": 12,
+          "elapsed_sec": 5.5,
+          "all_match": false
+        },
+        {
+          "event_id": "HOLD-E02",
+          "status": "ok",
+          "lane": "red",
+          "critic_triggered": false,
+          "tokens": 24077,
+          "calls": 11,
+          "elapsed_sec": 6.7,
+          "all_match": false
+        },
+        {
+          "event_id": "HOLD2-01",
+          "status": "ok",
+          "lane": "red",
+          "critic_triggered": false,
+          "tokens": 26052,
+          "calls": 12,
+          "elapsed_sec": 6.09,
+          "all_match": true
+        },
+        {
+          "event_id": "HOLD2-02",
+          "status": "ok",
+          "lane": "red",
+          "critic_triggered": true,
+          "tokens": 44483,
+          "calls": 16,
+          "elapsed_sec": 18.41,
+          "all_match": true
+        },
+        {
+          "event_id": "HOLD2-03",
+          "status": "ok",
+          "lane": "red",
+          "critic_triggered": false,
+          "tokens": 25678,
+          "calls": 12,
+          "elapsed_sec": 5.83,
+          "all_match": true
+        },
+        {
+          "event_id": "HOLD2-04",
+          "status": "ok",
+          "lane": "red",
+          "critic_triggered": true,
+          "tokens": 49001,
+          "calls": 20,
+          "elapsed_sec": 15.39,
+          "all_match": false
+        },
+        {
+          "event_id": "HOLD2-05",
+          "status": "ok",
+          "lane": "red",
+          "critic_triggered": true,
+          "tokens": 48869,
+          "calls": 20,
+          "elapsed_sec": 17.05,
+          "all_match": true
+        },
+        {
+          "event_id": "HOLD2-06",
+          "status": "ok",
+          "lane": "red",
+          "critic_triggered": false,
+          "tokens": 30560,
+          "calls": 15,
+          "elapsed_sec": 7.99,
+          "all_match": true
+        },
+        {
+          "event_id": "HOLD2-07",
+          "status": "ok",
+          "lane": "red",
+          "critic_triggered": true,
+          "tokens": 31350,
+          "calls": 13,
+          "elapsed_sec": 11.73,
+          "all_match": true
+        },
+        {
+          "event_id": "HOLD2-08",
+          "status": "ok",
+          "lane": "red",
+          "critic_triggered": true,
+          "tokens": 36065,
+          "calls": 15,
+          "elapsed_sec": 12.68,
+          "all_match": true
+        },
+        {
+          "event_id": "HOLD2-09",
+          "status": "ok",
+          "lane": "red",
+          "critic_triggered": false,
+          "tokens": 28836,
+          "calls": 12,
+          "elapsed_sec": 6.05,
+          "all_match": true
+        },
+        {
+          "event_id": "HOLD2-10",
+          "status": "ok",
+          "lane": "red",
+          "critic_triggered": true,
+          "tokens": 36007,
+          "calls": 14,
+          "elapsed_sec": 16.12,
+          "all_match": false
+        },
+        {
+          "event_id": "HOLD2-11",
+          "status": "ok",
+          "lane": "red",
+          "critic_triggered": true,
+          "tokens": 36335,
+          "calls": 14,
+          "elapsed_sec": 13.42,
+          "all_match": false
+        },
+        {
+          "event_id": "HOLD2-12",
+          "status": "ok",
+          "lane": "red",
+          "critic_triggered": false,
+          "tokens": 25360,
+          "calls": 12,
+          "elapsed_sec": 5.92,
+          "all_match": false
+        }
+      ]
+    }
+  }
+}
