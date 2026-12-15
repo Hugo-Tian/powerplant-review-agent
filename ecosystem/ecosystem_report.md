@@ -18,7 +18,9 @@ HandoffTeam 用于单条推送的协作审核。整单四模式对比使用另�
 
 **社区贡献**　2026 年 12 月 15 日，Hugo-Tian 在 openJiuwen 官方 agent-core 仓库提交了 [Feature Issue #3929](https://github.com/openJiuwen-ai/agent-core/issues/3929)，建议提供按工具调用 ID 核对数值证据的 ReActAgent 示例。提案列出了错引案例、建议接口与可重复的验收方法。提交时状态为 Open，尚无合入的 PR。
 
-**Skill 进度**　独立组件提供源码、示例和测试。Agentic Hub 发布待完成。项目仓库目前需要授权访问。
+**Agentic Hub 送审记录**　2026 年 12 月 15 日，Hugo-Tian 已向 Agentic Hub 提交公开 Skill **EvidenceCheck 工具证据核验**（包名 `evidencecheck`，版本 `1.0.0`）。平台确认上传成功，资产编号为 `503696ce67e0451bac8bd1a1665da7a3`，当日核对状态为“审核中”。市场上架时间以平台审核结果为准。
+
+**核验途径**　[GitHub Feature Issue](https://github.com/openJiuwen-ai/agent-core/issues/3929) 可公开查看。获得项目访问权限后，可在[复赛分支的 Skill 目录](https://github.com/Hugo-Tian/powerplant-review-agent/tree/competition/demo-20261215/ecosystem/evidencecheck)查看并运行本次提交的 5 个文件。独立组件仅使用模拟库存示例。
 
 库存查询第一次返回 A 区 13 件，第二次返回 B 区 3 件。若模型引用第一次调用，却写 A 区有 3 件，按字符串片段查找或把两次返回合在一起都可能误判。独立 Skill 逐次核对调用 ID、原文引句、符号、百分号与数字精度，能标出该错误。其他场景可直接更换输入记录。
 
