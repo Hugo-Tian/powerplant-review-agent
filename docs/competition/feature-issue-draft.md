@@ -1,6 +1,6 @@
 # [Feature] Add a ReActAgent example that verifies numeric evidence against individual tool calls
 
-**Draft for openJiuwen-ai/agent-core. Not submitted.**
+**已提交**　2026 年 12 月 15 日，Hugo-Tian 提交了 [openJiuwen-ai/agent-core #3929](https://github.com/openJiuwen-ai/agent-core/issues/3929)。以下保留起草记录，正式内容见链接。
 
 ## Use case
 
