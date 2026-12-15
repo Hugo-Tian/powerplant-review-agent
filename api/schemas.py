@@ -272,6 +272,7 @@ class AgentBatchInput(InputModel):
 
 
 class EmergencyConfirmInput(InputModel):
+    run_id: str | None = Field(default=None, min_length=1, max_length=100, description="当前显示的待确认审核记录 ID")
     confirmed: bool = Field(description="true：确认是紧急事件，按规程推送本机组各专业；false：不是紧急")
     reviewer: str = Field(min_length=1, max_length=200)
     comment: str = Field(default="", max_length=500)
@@ -291,9 +292,9 @@ class DispatchReviewInput(InputModel):
 
 
 class MultiAgentReviewInput(InputModel):
-    mode: Literal["multi_tiered", "multi_full"] = Field(
+    mode: Literal["multi_tiered", "multi_full", "primary_verified"] = Field(
         default="multi_tiered",
-        description="multi_tiered：绿/黄/红三泳道按需升级；multi_full：全单走多智能体并行专家+安全否决+条件对抗复核",
+        description="multi_tiered 按风险分流，multi_full 使用岗位专家，primary_verified 使用整单主审和独立安全校验。",
     )
     understanding: dict | None = Field(default=None, description="可选的 v5 工单理解结果")
 

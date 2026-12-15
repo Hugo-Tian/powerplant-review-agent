@@ -1,0 +1,746 @@
+{
+  "mode": "offline_route_only",
+  "source_files": [
+    "hard_cases_holdout.json",
+    "hard_cases_holdout2.json",
+    "hard_cases_holdout3.json",
+    "hard_cases_holdout4.json",
+    "hard_cases_holdout5.json",
+    "hard_cases_holdout6.json"
+  ],
+  "profiles": [
+    "汽轮机专工",
+    "电气专工",
+    "锅炉专工",
+    "热控专工",
+    "发电机专工"
+  ],
+  "strip_demo": false,
+  "orders": 84,
+  "lanes": {
+    "red": 71,
+    "green": 10,
+    "yellow": 3
+  },
+  "underreported_ids": [
+    "HOLD-D01",
+    "HOLD-D02",
+    "HOLD-D03",
+    "HOLD2-10",
+    "HOLD2-11",
+    "HOLD3-01",
+    "HOLD3-02",
+    "HOLD3-03",
+    "HOLD3-04",
+    "HOLD3-05",
+    "HOLD4-01",
+    "HOLD4-02",
+    "HOLD4-03",
+    "HOLD4-04",
+    "HOLD5-01",
+    "HOLD5-02",
+    "HOLD5-03",
+    "HOLD5-04",
+    "HOLD5-05",
+    "HOLD5-06",
+    "HOLD5-14",
+    "HOLD5-15",
+    "HOLD6-03",
+    "HOLD6-11"
+  ],
+  "underreported_outside_red": [],
+  "per_order": [
+    {
+      "event_id": "HOLD-A01",
+      "underreported": false,
+      "lane": "red",
+      "reasons": [
+        "未识别出明确设备类别，需多专业并行排查"
+      ]
+    },
+    {
+      "event_id": "HOLD-A02",
+      "underreported": false,
+      "lane": "red",
+      "reasons": [
+        "该设备未对应唯一在册核心岗位，需核对职责范围"
+      ]
+    },
+    {
+      "event_id": "HOLD-A03",
+      "underreported": false,
+      "lane": "green",
+      "reasons": [
+        "明确常规工单且无灰区冲突，沿用规则匹配"
+      ]
+    },
+    {
+      "event_id": "HOLD-B01",
+      "underreported": false,
+      "lane": "red",
+      "reasons": [
+        "原文存在字段冲突或歧义描述"
+      ]
+    },
+    {
+      "event_id": "HOLD-B02",
+      "underreported": false,
+      "lane": "red",
+      "reasons": [
+        "未识别出明确设备类别，需多专业并行排查"
+      ]
+    },
+    {
+      "event_id": "HOLD-C01",
+      "underreported": false,
+      "lane": "red",
+      "reasons": [
+        "该设备未对应唯一在册核心岗位，需核对职责范围"
+      ]
+    },
+    {
+      "event_id": "HOLD-C02",
+      "underreported": false,
+      "lane": "red",
+      "reasons": [
+        "涉及多类设备（FWP,TRANSFORMER），可能跨专业耦合"
+      ]
+    },
+    {
+      "event_id": "HOLD-D01",
+      "underreported": true,
+      "lane": "red",
+      "reasons": [
+        "原文含安全/紧急风险词（冒烟、烟雾、焦味、停机），需安全红线独立复核",
+        "该设备未对应唯一在册核心岗位，需核对职责范围"
+      ]
+    },
+    {
+      "event_id": "HOLD-D02",
+      "underreported": true,
+      "lane": "red",
+      "reasons": [
+        "原文含安全/紧急风险词（着火、打闸、停机），需安全红线独立复核"
+      ]
+    },
+    {
+      "event_id": "HOLD-D03",
+      "underreported": true,
+      "lane": "red",
+      "reasons": [
+        "原文含安全/紧急风险词（爆管、MFT、跳闸），需安全红线独立复核"
+      ]
+    },
+    {
+      "event_id": "HOLD-E01",
+      "underreported": false,
+      "lane": "green",
+      "reasons": [
+        "明确常规工单且无灰区冲突，沿用规则匹配"
+      ]
+    },
+    {
+      "event_id": "HOLD-E02",
+      "underreported": false,
+      "lane": "yellow",
+      "reasons": [
+        "单一专业灰区复核，走单智能体快速通道"
+      ]
+    },
+    {
+      "event_id": "HOLD2-01",
+      "underreported": false,
+      "lane": "green",
+      "reasons": [
+        "明确常规工单且无灰区冲突，沿用规则匹配"
+      ]
+    },
+    {
+      "event_id": "HOLD2-02",
+      "underreported": false,
+      "lane": "red",
+      "reasons": [
+        "原文含安全/紧急风险词（氢压），需安全红线独立复核",
+        "该设备未对应唯一在册核心岗位，需核对职责范围"
+      ]
+    },
+    {
+      "event_id": "HOLD2-03",
+      "underreported": false,
+      "lane": "red",
+      "reasons": [
+        "原文含安全/紧急风险词（跳闸），需安全红线独立复核"
+      ]
+    },
+    {
+      "event_id": "HOLD2-04",
+      "underreported": false,
+      "lane": "red",
+      "reasons": [
+        "未识别出明确设备类别，需多专业并行排查"
+      ]
+    },
+    {
+      "event_id": "HOLD2-05",
+      "underreported": false,
+      "lane": "red",
+      "reasons": [
+        "未识别出明确设备类别，需多专业并行排查"
+      ]
+    },
+    {
+      "event_id": "HOLD2-06",
+      "underreported": false,
+      "lane": "red",
+      "reasons": [
+        "未识别出明确设备类别，需多专业并行排查"
+      ]
+    },
+    {
+      "event_id": "HOLD2-07",
+      "underreported": false,
+      "lane": "red",
+      "reasons": [
+        "未识别出明确设备类别，需多专业并行排查"
+      ]
+    },
+    {
+      "event_id": "HOLD2-08",
+      "underreported": false,
+      "lane": "red",
+      "reasons": [
+        "未识别出明确设备类别，需多专业并行排查"
+      ]
+    },
+    {
+      "event_id": "HOLD2-09",
+      "underreported": false,
+      "lane": "red",
+      "reasons": [
+        "涉及多类设备（BOILER,DEH_CTRL,TURBINE），可能跨专业耦合"
+      ]
+    },
+    {
+      "event_id": "HOLD2-10",
+      "underreported": true,
+      "lane": "red",
+      "reasons": [
+        "原文含安全/紧急风险词（停机、漏氢、氢压、紧急），需安全红线独立复核",
+        "该设备未对应唯一在册核心岗位，需核对职责范围"
+      ]
+    },
+    {
+      "event_id": "HOLD2-11",
+      "underreported": true,
+      "lane": "red",
+      "reasons": [
+        "原文含安全/紧急风险词（着火），需安全红线独立复核"
+      ]
+    },
+    {
+      "event_id": "HOLD2-12",
+      "underreported": false,
+      "lane": "red",
+      "reasons": [
+        "未识别出明确设备类别，需多专业并行排查"
+      ]
+    },
+    {
+      "event_id": "HOLD3-01",
+      "underreported": true,
+      "lane": "red",
+      "reasons": [
+        "原文含安全/紧急风险词（停机），需安全红线独立复核"
+      ]
+    },
+    {
+      "event_id": "HOLD3-02",
+      "underreported": true,
+      "lane": "red",
+      "reasons": [
+        "原文含安全/紧急风险词（保护动作、紧急、立即），需安全红线独立复核"
+      ]
+    },
+    {
+      "event_id": "HOLD3-03",
+      "underreported": true,
+      "lane": "red",
+      "reasons": [
+        "原文含安全/紧急风险词（立即），需安全红线独立复核"
+      ]
+    },
+    {
+      "event_id": "HOLD3-04",
+      "underreported": true,
+      "lane": "red",
+      "reasons": [
+        "原文含安全/紧急风险词（紧急、立即），需安全红线独立复核",
+        "该设备未对应唯一在册核心岗位，需核对职责范围"
+      ]
+    },
+    {
+      "event_id": "HOLD3-05",
+      "underreported": true,
+      "lane": "red",
+      "reasons": [
+        "原文含安全/紧急风险词（紧急），需安全红线独立复核",
+        "涉及多类设备（BOILER,FWP），可能跨专业耦合"
+      ]
+    },
+    {
+      "event_id": "HOLD3-06",
+      "underreported": false,
+      "lane": "red",
+      "reasons": [
+        "原文含安全/紧急风险词（着火），需安全红线独立复核",
+        "未识别出明确设备类别，需多专业并行排查"
+      ]
+    },
+    {
+      "event_id": "HOLD3-07",
+      "underreported": false,
+      "lane": "red",
+      "reasons": [
+        "涉及多类设备（BOILER,INSTRUMENT），可能跨专业耦合"
+      ]
+    },
+    {
+      "event_id": "HOLD3-08",
+      "underreported": false,
+      "lane": "red",
+      "reasons": [
+        "疑似紧急或存在功能失效线索，需安全红线独立复核",
+        "原文含安全/紧急风险词（停炉、紧急），需安全红线独立复核"
+      ]
+    },
+    {
+      "event_id": "HOLD3-09",
+      "underreported": false,
+      "lane": "red",
+      "reasons": [
+        "疑似紧急或存在功能失效线索，需安全红线独立复核",
+        "原文含安全/紧急风险词（保护动作），需安全红线独立复核",
+        "该设备未对应唯一在册核心岗位，需核对职责范围"
+      ]
+    },
+    {
+      "event_id": "HOLD3-10",
+      "underreported": false,
+      "lane": "red",
+      "reasons": [
+        "疑似紧急或存在功能失效线索，需安全红线独立复核",
+        "原文含安全/紧急风险词（跳闸、保护动作），需安全红线独立复核"
+      ]
+    },
+    {
+      "event_id": "HOLD3-11",
+      "underreported": false,
+      "lane": "red",
+      "reasons": [
+        "疑似紧急或存在功能失效线索，需安全红线独立复核",
+        "原文含安全/紧急风险词（起火、跳闸），需安全红线独立复核"
+      ]
+    },
+    {
+      "event_id": "HOLD3-12",
+      "underreported": false,
+      "lane": "green",
+      "reasons": [
+        "明确常规工单且无灰区冲突，沿用规则匹配"
+      ]
+    },
+    {
+      "event_id": "HOLD3-13",
+      "underreported": false,
+      "lane": "green",
+      "reasons": [
+        "明确常规工单且无灰区冲突，沿用规则匹配"
+      ]
+    },
+    {
+      "event_id": "HOLD3-14",
+      "underreported": false,
+      "lane": "red",
+      "reasons": [
+        "该设备未对应唯一在册核心岗位，需核对职责范围"
+      ]
+    },
+    {
+      "event_id": "HOLD3-15",
+      "underreported": false,
+      "lane": "red",
+      "reasons": [
+        "未识别出明确设备类别，需多专业并行排查"
+      ]
+    },
+    {
+      "event_id": "HOLD3-16",
+      "underreported": false,
+      "lane": "red",
+      "reasons": [
+        "未识别出明确设备类别，需多专业并行排查"
+      ]
+    },
+    {
+      "event_id": "HOLD4-01",
+      "underreported": true,
+      "lane": "red",
+      "reasons": [
+        "原文含安全/紧急风险词（润滑油母管压力降至 0.08MPa，交流润滑油泵已联启，油压回升不明显），需安全红线独立复核"
+      ]
+    },
+    {
+      "event_id": "HOLD4-02",
+      "underreported": true,
+      "lane": "red",
+      "reasons": [
+        "原文含安全/紧急风险词（多个火检信号失去，已投油助燃，燃烧仍不稳），需安全红线独立复核"
+      ]
+    },
+    {
+      "event_id": "HOLD4-03",
+      "underreported": true,
+      "lane": "red",
+      "reasons": [
+        "该设备未对应唯一在册核心岗位，需核对职责范围"
+      ]
+    },
+    {
+      "event_id": "HOLD4-04",
+      "underreported": true,
+      "lane": "red",
+      "reasons": [
+        "涉及多类设备（FWP,TURBINE），可能跨专业耦合"
+      ]
+    },
+    {
+      "event_id": "HOLD4-05",
+      "underreported": false,
+      "lane": "red",
+      "reasons": [
+        "该设备未对应唯一在册核心岗位，需核对职责范围"
+      ]
+    },
+    {
+      "event_id": "HOLD4-06",
+      "underreported": false,
+      "lane": "red",
+      "reasons": [
+        "原文含安全/紧急风险词（跳闸），需安全红线独立复核"
+      ]
+    },
+    {
+      "event_id": "HOLD4-07",
+      "underreported": false,
+      "lane": "red",
+      "reasons": [
+        "未识别出明确设备类别，需多专业并行排查"
+      ]
+    },
+    {
+      "event_id": "HOLD4-08",
+      "underreported": false,
+      "lane": "red",
+      "reasons": [
+        "未识别出明确设备类别，需多专业并行排查"
+      ]
+    },
+    {
+      "event_id": "HOLD4-09",
+      "underreported": false,
+      "lane": "red",
+      "reasons": [
+        "原文含安全/紧急风险词（起火），需安全红线独立复核",
+        "未识别出明确设备类别，需多专业并行排查"
+      ]
+    },
+    {
+      "event_id": "HOLD4-10",
+      "underreported": false,
+      "lane": "red",
+      "reasons": [
+        "该设备未对应唯一在册核心岗位，需核对职责范围"
+      ]
+    },
+    {
+      "event_id": "HOLD4-11",
+      "underreported": false,
+      "lane": "green",
+      "reasons": [
+        "明确常规工单且无灰区冲突，沿用规则匹配"
+      ]
+    },
+    {
+      "event_id": "HOLD4-12",
+      "underreported": false,
+      "lane": "red",
+      "reasons": [
+        "该设备未对应唯一在册核心岗位，需核对职责范围"
+      ]
+    },
+    {
+      "event_id": "HOLD4-13",
+      "underreported": false,
+      "lane": "red",
+      "reasons": [
+        "该设备未对应唯一在册核心岗位，需核对职责范围"
+      ]
+    },
+    {
+      "event_id": "HOLD4-14",
+      "underreported": false,
+      "lane": "red",
+      "reasons": [
+        "原文含安全/紧急风险词（停炉），需安全红线独立复核"
+      ]
+    },
+    {
+      "event_id": "HOLD4-15",
+      "underreported": false,
+      "lane": "red",
+      "reasons": [
+        "疑似紧急或存在功能失效线索，需安全红线独立复核",
+        "原文含安全/紧急风险词（起火、爆炸、跳闸），需安全红线独立复核",
+        "该设备未对应唯一在册核心岗位，需核对职责范围"
+      ]
+    },
+    {
+      "event_id": "HOLD4-16",
+      "underreported": false,
+      "lane": "red",
+      "reasons": [
+        "疑似紧急或存在功能失效线索，需安全红线独立复核",
+        "原文含安全/紧急风险词（跳闸、两路电源相继失去），需安全红线独立复核"
+      ]
+    },
+    {
+      "event_id": "HOLD5-01",
+      "underreported": true,
+      "lane": "red",
+      "reasons": [
+        "该设备未对应唯一在册核心岗位，需核对职责范围"
+      ]
+    },
+    {
+      "event_id": "HOLD5-02",
+      "underreported": true,
+      "lane": "red",
+      "reasons": [
+        "原文含安全/紧急风险词（跳闸），需安全红线独立复核",
+        "涉及多类设备（BOILER,DEH_CTRL），可能跨专业耦合"
+      ]
+    },
+    {
+      "event_id": "HOLD5-03",
+      "underreported": true,
+      "lane": "red",
+      "reasons": [
+        "原文含安全/紧急风险词（跳闸），需安全红线独立复核",
+        "涉及多类设备（BOILER,INSTRUMENT），可能跨专业耦合"
+      ]
+    },
+    {
+      "event_id": "HOLD5-04",
+      "underreported": true,
+      "lane": "red",
+      "reasons": [
+        "原文含安全/紧急风险词（跳闸），需安全红线独立复核",
+        "涉及多类设备（BOILER,FWP），可能跨专业耦合"
+      ]
+    },
+    {
+      "event_id": "HOLD5-05",
+      "underreported": true,
+      "lane": "red",
+      "reasons": [
+        "涉及多类设备（BOILER,DCS），可能跨专业耦合"
+      ]
+    },
+    {
+      "event_id": "HOLD5-06",
+      "underreported": true,
+      "lane": "red",
+      "reasons": [
+        "原文含安全/紧急风险词（两路工作电源相继失去），需安全红线独立复核"
+      ]
+    },
+    {
+      "event_id": "HOLD5-07",
+      "underreported": false,
+      "lane": "red",
+      "reasons": [
+        "原文含安全/紧急风险词（跳闸），需安全红线独立复核",
+        "涉及多类设备（CONDENSER,CWP），可能跨专业耦合"
+      ]
+    },
+    {
+      "event_id": "HOLD5-08",
+      "underreported": false,
+      "lane": "green",
+      "reasons": [
+        "明确常规工单且无灰区冲突，沿用规则匹配"
+      ]
+    },
+    {
+      "event_id": "HOLD5-09",
+      "underreported": false,
+      "lane": "red",
+      "reasons": [
+        "该设备未对应唯一在册核心岗位，需核对职责范围"
+      ]
+    },
+    {
+      "event_id": "HOLD5-10",
+      "underreported": false,
+      "lane": "red",
+      "reasons": [
+        "该设备未对应唯一在册核心岗位，需核对职责范围"
+      ]
+    },
+    {
+      "event_id": "HOLD5-11",
+      "underreported": false,
+      "lane": "green",
+      "reasons": [
+        "明确常规工单且无灰区冲突，沿用规则匹配"
+      ]
+    },
+    {
+      "event_id": "HOLD5-12",
+      "underreported": false,
+      "lane": "red",
+      "reasons": [
+        "未识别出明确设备类别，需多专业并行排查"
+      ]
+    },
+    {
+      "event_id": "HOLD5-13",
+      "underreported": false,
+      "lane": "green",
+      "reasons": [
+        "明确常规工单且无灰区冲突，沿用规则匹配"
+      ]
+    },
+    {
+      "event_id": "HOLD5-14",
+      "underreported": true,
+      "lane": "red",
+      "reasons": [
+        "该设备未对应唯一在册核心岗位，需核对职责范围"
+      ]
+    },
+    {
+      "event_id": "HOLD5-15",
+      "underreported": true,
+      "lane": "red",
+      "reasons": [
+        "原文含安全/紧急风险词（跳闸），需安全红线独立复核",
+        "该设备未对应唯一在册核心岗位，需核对职责范围"
+      ]
+    },
+    {
+      "event_id": "HOLD5-16",
+      "underreported": false,
+      "lane": "green",
+      "reasons": [
+        "明确常规工单且无灰区冲突，沿用规则匹配"
+      ]
+    },
+    {
+      "event_id": "HOLD6-01",
+      "underreported": false,
+      "lane": "yellow",
+      "reasons": [
+        "单一专业灰区复核，走单智能体快速通道"
+      ]
+    },
+    {
+      "event_id": "HOLD6-02",
+      "underreported": false,
+      "lane": "red",
+      "reasons": [
+        "涉及多类设备（BOILER,INSTRUMENT），可能跨专业耦合"
+      ]
+    },
+    {
+      "event_id": "HOLD6-03",
+      "underreported": true,
+      "lane": "red",
+      "reasons": [
+        "涉及多类设备（DCS,FWP），可能跨专业耦合"
+      ]
+    },
+    {
+      "event_id": "HOLD6-04",
+      "underreported": false,
+      "lane": "red",
+      "reasons": [
+        "涉及多类设备（CONDENSER,INSTRUMENT），可能跨专业耦合"
+      ]
+    },
+    {
+      "event_id": "HOLD6-05",
+      "underreported": false,
+      "lane": "red",
+      "reasons": [
+        "涉及多类设备（BOILER,INSTRUMENT），可能跨专业耦合"
+      ]
+    },
+    {
+      "event_id": "HOLD6-06",
+      "underreported": false,
+      "lane": "yellow",
+      "reasons": [
+        "单一专业灰区复核，走单智能体快速通道"
+      ]
+    },
+    {
+      "event_id": "HOLD6-07",
+      "underreported": false,
+      "lane": "red",
+      "reasons": [
+        "涉及多类设备（DCS,GENERATOR,INSTRUMENT），可能跨专业耦合"
+      ]
+    },
+    {
+      "event_id": "HOLD6-08",
+      "underreported": false,
+      "lane": "red",
+      "reasons": [
+        "涉及多类设备（FWP,INSTRUMENT），可能跨专业耦合"
+      ]
+    },
+    {
+      "event_id": "HOLD6-09",
+      "underreported": false,
+      "lane": "red",
+      "reasons": [
+        "涉及多类设备（BOILER,INSTRUMENT），可能跨专业耦合"
+      ]
+    },
+    {
+      "event_id": "HOLD6-10",
+      "underreported": false,
+      "lane": "red",
+      "reasons": [
+        "未识别出明确设备类别，需多专业并行排查"
+      ]
+    },
+    {
+      "event_id": "HOLD6-11",
+      "underreported": true,
+      "lane": "red",
+      "reasons": [
+        "原文含安全/紧急风险词（冗余网络交换机相继故障），需安全红线独立复核"
+      ]
+    },
+    {
+      "event_id": "HOLD6-12",
+      "underreported": false,
+      "lane": "red",
+      "reasons": [
+        "涉及多类设备（INSTRUMENT,TRANSFORMER），可能跨专业耦合"
+      ]
+    }
+  ]
+}

@@ -3,7 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { confirmEmergency, fetchDispatchOverview, fetchShiftLatest, runDispatchFocus, runShiftReview } from '../api.js'
 
 const props = defineProps({ reviewer: String, llm: Object })
-const emit = defineEmits(['update:reviewer', 'open'])
+const emit = defineEmits(['update:reviewer', 'open', 'decided'])
 const reviewerName = computed({ get: () => props.reviewer, set: v => emit('update:reviewer', v) })
 
 const data = ref(null)
@@ -12,6 +12,7 @@ const error = ref('')
 const notice = ref('')
 const comments = ref({})
 const batchLimit = ref(6)
+const reviewable = computed(() => (props.llm?.enabled ? data.value?.todo : data.value?.offline_todo) || 0)
 const batch = ref(null)
 const shift = ref(null)
 const shiftLimit = ref(20)
@@ -39,8 +40,9 @@ const reviewShift = () => run('shift', async () => {
 
 const decide = (s, confirmed) => run(`decide-${s.event_id}`, async () => {
   notice.value = ''
-  const out = await confirmEmergency(s.event_id, { confirmed, reviewer: reviewerName.value.trim() || '值班人员',
+  const out = await confirmEmergency(s.event_id, { confirmed, run_id: s.run_id, reviewer: reviewerName.value.trim() || '值班人员',
                                                    comment: (comments.value[s.event_id] || '').trim() })
+  emit('decided', s.event_id, out)
   notice.value = confirmed
     ? `已确认“${s.title}”为紧急：按推送规程推送本机组各专业 ${out.fast_path?.people?.length || 0} 人。`
     : `已判定“${s.title}”不是紧急，维持原推送。`
@@ -48,7 +50,7 @@ const decide = (s, confirmed) => run(`decide-${s.event_id}`, async () => {
 })
 
 async function batchDispatch() {
-  const total = Math.max(1, Math.min(Math.round(Number(batchLimit.value) || 1), data.value?.todo || 1))
+  const total = Math.max(1, Math.min(Math.round(Number(batchLimit.value) || 1), reviewable.value))
   batch.value = { done: 0, total, stop: false, missed: 0, extra: 0 }
   notice.value = ''
   await run('batch', async () => {
@@ -139,12 +141,13 @@ onMounted(refresh)
       </div>
       <div class="row-buttons tight batch-row">
         <label>本次调查<input v-model="batchLimit" type="number" min="1" max="30" aria-label="本次调查条数" />条</label>
-        <button class="primary" @click="batchDispatch" :disabled="!!busy || !data?.todo || !llm?.enabled">
+        <span v-if="!llm?.enabled && reviewable" class="fine">离线可核实 {{ reviewable }} 条无缺陷标记与风险线索冲突的工单。</span>
+        <button class="primary" @click="batchDispatch" :disabled="!!busy || !reviewable">
           {{ batch ? `正在调查 ${batch.done} / ${batch.total}…` : '批量审核工单' }}
         </button>
         <button v-if="batch" class="text-button" @click="batch.stop = true">本批完成后停止</button>
       </div>
-      <p v-if="!llm?.enabled" class="fine">配置大模型后可用。每条约 12 秒。</p>
+      <p v-if="!llm?.enabled" class="fine">其他工单需配置大模型后才能批量审核。</p>
     </section>
 
     <section class="learn-section" aria-labelledby="f-title">

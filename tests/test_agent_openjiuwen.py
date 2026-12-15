@@ -95,6 +95,18 @@ class OpenJiuwenAgentTests(unittest.TestCase):
                 row = c.get(f"/orders?user_id={r['profile']['user_id']}").json()["items"][0]
                 return c.post(f"/predictions/{row['latest_prediction']['prediction_id']}/agent-review").json()
 
+    def test_unsubstantiated_number_requires_review(self):
+        script = [{"calls": [call(1, "get_order", {})]},
+                  {"calls": [call(2, "submit_conclusion", {
+                      "recommendation": "push", "suggested_score": 0.8,
+                      "confidence": "high", "summary": "请核实数量",
+                      "evidence": [{"tool": "get_order", "fact": "共 987654321 条工单"}]})]},
+                  {"content": "完成"}]
+        run = self.run_script(script)
+        self.assertEqual(run["status"], "ok", run.get("error"))
+        self.assertEqual(run["recommendation"], "needs_human")
+        self.assertEqual(run["evidence"][0]["unverified"], ["987654321"])
+
     def test_tool_budget_is_enforced(self):
         greedy = [{"calls": [call(i, "get_order", {})]} for i in range(10)] + [
             {"calls": [call(99, "submit_conclusion", {"recommendation": "push", "suggested_score": 0.7,

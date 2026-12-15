@@ -226,7 +226,8 @@ class DispatchAgentTests(unittest.TestCase):
         self.assertEqual(run["suspected_emergency"]["status"], "pending")
         self.assertEqual(set(run["suspected_emergency"]["would_notify"]), {"u-turbine-1", "u-boiler-1", "u-electric-1"})
         self.assertFalse(run["fast_path"]["triggered"])
-        self.assertEqual({p["user_id"]: p["decision"] for p in run["people"]}["u-boiler-1"], "none")
+        self.assertIsNone({p["user_id"]: p["decision"] for p in run["people"]}["u-boiler-1"])
+        self.assertEqual(run["extra"], [])
         # 值班人员确认后：由代码按规程走快速通道（不调用大模型）
         self.assertEqual(confirmed["level"], "紧急")
         self.assertEqual(confirmed["suspected_emergency"]["status"], "confirmed")
@@ -249,7 +250,7 @@ class DispatchPureTests(unittest.TestCase):
                       "defect_review": {"status": "present"}}
 
         def submit(_, trace, query):
-            evidence = [{"tool": "get_order", "fact": "报告轴振升高"}]
+            evidence = [{"tool": "get_order", "fact": "轴振升高"}]
             trace.decision = {"urgency": {"level": "普通", "evidence": evidence},
                               "roles": [{"role": "锅炉专工", "own_unit": "none", "other_units": "none",
                                          "evidence": evidence}]}

@@ -23,7 +23,10 @@ class PriorityIntegrationTests(unittest.TestCase):
    def analyze(self,*args):
     return OrderAnalysis(status='ok',defect_review={'status':'absent','reason':'无缺陷','evidence':'运行正常'},priority_review={'suggested_priority':None,'reason':'无缺陷','evidence':'运行正常'})
   result=PushPredictor(analyzer=Analyzer()).predict(WorkOrder('normal','汽轮机','运行正常','紧急','#1'),UserProfile('u','汽轮机专工',['#1'],{'TURBINE':1},{},{},{},[]))
-  self.assertEqual(result['display_result'],'正常');self.assertIsNone(result['effective_level']);self.assertEqual(result['score'],0)
+  self.assertEqual(result['display_result'],'待确认')
+  self.assertTrue(result['triage']['needs_dispatch_review'])
+  self.assertIsNone(result['effective_level'])
+  self.assertEqual(result['score'],0)
  def test_migration_preserves_raw_history_and_accepts_null(self):
   import sqlite3,json,tempfile
   from pathlib import Path

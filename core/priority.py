@@ -17,6 +17,8 @@ def normalize_order(order):
     elif old == '待确认':
         out.update(level=None, defect_status='unknown')
     if out['defect_status'] == 'absent':
+        if old == '紧急':
+            out['legacy_level'] = old  # Keep the conflict for review without activating emergency push.
         out['level'] = None
     return out
 

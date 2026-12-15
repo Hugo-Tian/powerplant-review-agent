@@ -231,30 +231,51 @@ watch(selected, row => {
   const eid = row?.order.event_id
   if (eid && !(eid in dispatchRuns)) {
     dispatchRuns[eid] = null
-    getDispatch(eid).then(r => { dispatchRuns[eid] = r }).catch(() => {})
+    getDispatch(eid).then(r => { if (dispatchRuns[eid] === null) dispatchRuns[eid] = r }).catch(() => {})
   }
 })
 const dispatchRuns = reactive({})
-const selectedReview = computed(() => selected.value && dispatchRuns[selected.value.order.event_id])
+const dispatchMode = ref('single')
+const dispatchModes = { single: '单主审', primary_verified: '主审加独立校验', multi_tiered: '按风险分层', multi_full: '全量岗位专家' }
+const canDispatch = computed(() => llm.value?.enabled || dispatchMode.value === 'multi_tiered'
+  || (selected.value?.latest_prediction?.defect_review?.status ?? selected.value?.order.defect_status) === 'absent')
+const latestReview = computed(() => selected.value && dispatchRuns[selected.value.order.event_id])
+const selectedReview = computed(() => latestReview.value?.pending_review ?? latestReview.value)
+function scopeLabel(role, rel, row) {
+  const people = selectedReview.value?.people?.filter(p => p.role === role && p.relation === rel) || []
+  if (people.some(p => p.pending_emergency)) return '待值班确认'
+  if (people.some(p => p.by_policy)) return '按紧急规程必须推送'
+  const label = { must: '必须推送', reference: '可作参考', none: '不推送' }[row.decision] || '需人工判断'
+  return row.reason ? `${label} ${row.reason}` : label
+}
 async function dispatchOrder(row) {
   const eid = row.order.event_id
+  const previous = dispatchRuns[eid]
   dispatchRuns[eid] = { status: 'loading' }
   try {
-    dispatchRuns[eid] = await runDispatch(eid)
+    const result = await runDispatch(eid, dispatchMode.value)
+    if (previous?.people && !result.people) throw new Error(result.error || result.note || '审核失败')
+    dispatchRuns[eid] = result
   } catch (e) {
-    dispatchRuns[eid] = { status: 'error', error: e.message }
+    dispatchRuns[eid] = previous?.people ? previous : { status: 'error', error: e.message }
+    error.value = e.message
   }
 }
 async function decideEmergency(row, confirmed) {
   const eid = row.order.event_id
+  busy.value = true
   try {
-    dispatchRuns[eid] = await confirmEmergency(eid, { confirmed, reviewer: reviewer.value.trim() || '值班人员' })
+    dispatchRuns[eid] = await confirmEmergency(eid, { confirmed, run_id: selectedReview.value.run_id,
+      reviewer: reviewer.value.trim() || '值班人员' })
   } catch (e) {
     error.value = `确认失败：${e.message}`
+    dispatchRuns[eid] = await getDispatch(eid).catch(() => dispatchRuns[eid])
+  } finally {
+    busy.value = false
   }
 }
 const myDispatch = computed(() => {
-  const run = selected.value && dispatchRuns[selected.value.order.event_id]
+  const run = selectedReview.value
   return run?.people?.find(p => p.user_id === userId.value)
 })
 async function adoptAgent(row) {
@@ -519,7 +540,15 @@ onMounted(() => {
               </section>
               <section class="fp-section agent" aria-label="这条工单推给谁">
                 <h3>工单接收范围审核</h3>
+                <label>审核模式
+                  <select v-model="dispatchMode" :disabled="selectedReview?.status === 'loading'">
+                    <option v-for="(label, mode) in dispatchModes" :key="mode" :value="mode">{{ label }}</option>
+                  </select>
+                </label>
                 <template v-if="selectedReview?.people">
+                  <p v-if="latestReview.pending_review" class="message warning">重新审核后仍有未处理的紧急记录。下方显示待确认的原审核，确认操作仅针对该记录。</p>
+                  <p v-if="selectedReview.orchestration?.mode" class="fine">本次采用{{ dispatchModes[selectedReview.orchestration.mode] }}</p>
+                  <p v-if="selectedReview.orchestration?.critic_triggered" class="fine">已复核 · {{ selectedReview.orchestration.critic_reason }}</p>
                   <p v-if="selectedReview.engine === 'openjiuwen_roles'" class="fine">历史记录 · 按岗位并行调查</p>
                   <p>推送等级 {{ selectedReview.level || '无已确认等级' }}。审核建议 {{ selectedReview.urgency?.level || '无已确认等级' }}。</p>
                   <p v-if="selectedReview.urgency?.reason">{{ selectedReview.urgency.reason }}</p>
@@ -539,8 +568,8 @@ onMounted(() => {
                   <div v-for="(r, role) in selectedReview.roles" :key="role" class="team-block">
                     <b>{{ role }}</b>
                     <ul v-if="r.result">
-                      <li v-for="(d, rel) in r.result.decisions" :key="rel">{{ rel === 'own_unit' ? '本机组' : '其他机组' }} · {{ { must: '必须推送', reference: '可作参考', none: '不推送' }[d.decision] || '需人工判断' }} {{ d.reason }}</li>
-                      <li v-for="e in r.result.evidence" :key="e.fact" class="fine">{{ e.fact }} <em v-if="e.unverified">数字待核实</em></li>
+                      <li v-for="(d, rel) in r.result.decisions" :key="rel">{{ rel === 'own_unit' ? '本机组' : '其他机组' }} · {{ scopeLabel(role, rel, d) }}</li>
+                      <li v-for="e in r.result.evidence" :key="e.fact" class="fine">{{ e.fact }} <em v-if="e.unverified_quote">引文待核实</em><em v-else-if="e.unverified">数字待核实</em></li>
                     </ul>
                     <p v-if="r.error" class="fine">需人工核对 · {{ r.error }}</p>
                   </div>
@@ -554,12 +583,12 @@ onMounted(() => {
                     <ol><li v-for="(step, i) in selectedReview.steps" :key="i"><b>{{ step.label }}</b> <span>{{ step.summary }}</span></li></ol>
                   </details>
                   <p v-if="selectedReview.error" class="message error">{{ selectedReview.error }}</p>
-                  <button class="text-button" @click="dispatchOrder(selected)" :disabled="busy || !llm?.enabled">重新审核工单</button>
+                  <button class="text-button" @click="dispatchOrder(selected)" :disabled="busy || !canDispatch">重新审核工单</button>
                 </template>
                 <p v-else-if="selectedReview?.status === 'loading'" class="agent-loading">正在复核紧急程度和接收范围…</p>
                 <template v-else>
-                  <p class="fine">{{ selectedReview?.error || selectedReview?.note || '一名审核智能体核对风险、岗位职责及原候选名单，标出漏推、多推和待确认的问题。' }}</p>
-                  <button @click="dispatchOrder(selected)" :disabled="!llm?.enabled || busy">审核工单接收范围</button>
+                  <p class="fine">{{ selectedReview?.error || selectedReview?.note || '核对工单风险、岗位职责及原候选名单，标出漏推、多推和待确认的问题。' }}</p>
+                  <button @click="dispatchOrder(selected)" :disabled="!canDispatch || busy">审核工单接收范围</button>
                 </template>
               </section>
               <ConsultPanel :event-id="selected.order.event_id" :enabled="!!llm?.enabled" :busy="busy" />
@@ -666,7 +695,7 @@ onMounted(() => {
         </div>
       </template>
 
-      <DutyView v-else-if="view === 'duty'" :reviewer="reviewer" :llm="llm" @update:reviewer="reviewer = $event" @open="openOrder" />
+      <DutyView v-else-if="view === 'duty'" :reviewer="reviewer" :llm="llm" @update:reviewer="reviewer = $event" @open="openOrder" @decided="(eid, run) => dispatchRuns[eid] = run" />
       <LearningView v-else :key="profile.role" :role="profile.role" :reviewer="reviewer" :llm="llm" @update:reviewer="reviewer = $event" @changed="load()" />
 
       <footer class="page-footer">本地演示，数据保存在 SQLite 中。模拟工单与画像均为虚构，匹配分不是概率。</footer>

@@ -1,8 +1,8 @@
 import { test, expect } from '@playwright/test'
-import { mkdir } from 'node:fs/promises'
 
 test('simulate import, review, correction, refresh, new prediction and network recovery', async ({ page, request }) => {
   const errors = []
+  const initialCatalog = await (await request.get('/orders?limit=1')).json()
   page.on('pageerror', error => errors.push(error.message))
   await page.goto('/')
   await expect(page.getByText('这个岗位还没有推送工单')).toBeVisible()
@@ -41,11 +41,10 @@ test('simulate import, review, correction, refresh, new prediction and network r
   await page.getByRole('searchbox', { name: '搜索工单' }).fill('')
   await expect(page.getByText('第 1 / 1 页，共 1 条')).toBeVisible()
   await page.getByRole('combobox', { name: '审核状态' }).selectOption('all')
-  await mkdir('../docs/images', { recursive: true })
-  await page.screenshot({ path: '../docs/images/workbench.png', fullPage: true })
+  await page.screenshot({ path: test.info().outputPath('workbench.png'), fullPage: true })
   await page.setViewportSize({ width: 390, height: 844 })
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy()
-  await page.screenshot({ path: '../docs/images/workbench-mobile.png', fullPage: true })
+  await page.screenshot({ path: test.info().outputPath('workbench-mobile.png'), fullPage: true })
   await page.setViewportSize({ width: 1440, height: 1080 })
 
   await page.getByRole('button', { name: '新建工单并预测' }).click()
@@ -68,7 +67,7 @@ test('simulate import, review, correction, refresh, new prediction and network r
   expect(behaviors.filter(b => b.event_id === 'SYNTH-00320' && b.action_type === 'detail').length).toBeGreaterThanOrEqual(2)
   await expect(page.getByLabel('当前用户画像')).toContainText('条行为')
   await page.getByRole('button', { name: '按最新画像重新推送' }).click()
-  await expect(page.getByRole('status')).toContainText('已按最新画像重新评分 321 条工单', { timeout: 90000 })
+  await expect(page.getByRole('status')).toContainText(`已按最新画像重新评分 ${initialCatalog.total + 321} 条工单`, { timeout: 90000 })
 
   // 详情面板：相似工单与 AI 解读入口（未配置大模型时禁用）
   await page.getByRole('searchbox', { name: '搜索工单' }).fill('SYNTH-00319')
@@ -85,10 +84,13 @@ test('simulate import, review, correction, refresh, new prediction and network r
   await expect(page.getByText(/至少需要 10 条/)).toBeVisible()
   await page.getByRole('button', { name: '分析人工修改记录' }).click()
   await expect(page.getByText(/已分析 1 条人工修改/)).toBeVisible()
-  await page.screenshot({ path: '../docs/images/learning.png', fullPage: true })
+  await page.screenshot({ path: test.info().outputPath('learning.png'), fullPage: true })
   await page.getByRole('button', { name: '推送工作台' }).click()
 
+  const electricOrders = page.waitForResponse(response => response.url().includes('/api/orders?user_id=synthetic-electric'))
   await page.getByRole('combobox', { name: '当前岗位' }).selectOption('synthetic-electric')
-  await expect(page.getByText('这个岗位还没有推送工单')).toBeVisible()
+  await electricOrders
+  await page.getByRole('searchbox', { name: '搜索工单' }).fill('SYNTH-00320')
+  await expect(row).toHaveCount(0)
   expect(errors).toEqual([])
 })

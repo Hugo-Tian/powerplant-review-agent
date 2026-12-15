@@ -178,6 +178,18 @@ class SQLiteOrderStore:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self.connection() as conn:
             conn.executescript(SCHEMA)
+            # Migrate once, atomically with the backfill. Ordinary reviews never close a duty case.
+            conn.execute("BEGIN IMMEDIATE")
+            if not conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='pending_emergencies'").fetchone():
+                conn.execute("""CREATE TABLE pending_emergencies (
+                    event_id TEXT PRIMARY KEY, run_id TEXT NOT NULL UNIQUE REFERENCES dispatch_runs(run_id))""")
+                conn.execute("""INSERT INTO pending_emergencies(event_id, run_id)
+                    SELECT event_id, run_id FROM dispatch_runs
+                    WHERE sequence IN (
+                        SELECT MAX(sequence) FROM dispatch_runs
+                        WHERE json_extract(result_json, '$.suspected_emergency.status')
+                              IN ('pending','confirmed','rejected') GROUP BY event_id)
+                    AND json_extract(result_json, '$.suspected_emergency.status')='pending'""")
         self._migrate_priorities()
 
     def _migrate_priorities(self):
@@ -662,11 +674,18 @@ class SQLiteOrderStore:
                 ORDER BY sequence DESC LIMIT 1""", (prediction_id,)).fetchone()
         return decode(row['result_json']) if row else None
 
-    def save_dispatch_run(self, event_id, result):
+    def save_dispatch_run(self, event_id, result, *, resolve_run_id=None):
         """Persist the order review and its shared risk assessment in one transaction."""
         record = dict(result, run_id=str(uuid4()), event_id=event_id,
                       created_at=datetime.now(timezone.utc).isoformat())
         with self.connection() as conn:
+            if resolve_run_id is not None:
+                # Compare and close in the same transaction as the immutable decision record.
+                closed = conn.execute("DELETE FROM pending_emergencies WHERE event_id=? AND run_id=?",
+                                      (event_id, resolve_run_id))
+                if not closed.rowcount:
+                    return None
+                record["suspected_emergency"] = dict(record["suspected_emergency"], source_run_id=resolve_run_id)
             urgency = record.get('urgency')
             if record.get('engine') == 'openjiuwen_order' and urgency and not urgency.get('run_id'):
                 # Duty confirmation reuses the linked risk record without running the agent again.
@@ -675,7 +694,22 @@ class SQLiteOrderStore:
                 self._insert_urgency(conn, record['urgency'])
             conn.execute('INSERT INTO dispatch_runs (run_id,event_id,status,result_json,created_at) VALUES (?,?,?,?,?)',
                          (record['run_id'], event_id, record['status'], encode(record), record['created_at']))
+            if (record.get("suspected_emergency") or {}).get("status") == "pending":
+                conn.execute("""INSERT INTO pending_emergencies(event_id, run_id) VALUES (?, ?)
+                              ON CONFLICT(event_id) DO UPDATE SET run_id=excluded.run_id""",
+                             (event_id, record["run_id"]))
         return record
+
+    def pending_reviews(self, event_id=None):
+        """Active duty queue is independent of the recent review history and its page size."""
+        sql = """SELECT r.result_json FROM pending_emergencies p
+                 JOIN dispatch_runs r ON r.run_id=p.run_id"""
+        params = ()
+        if event_id is not None:
+            sql += " WHERE p.event_id=?"
+            params = (event_id,)
+        with self.connection() as conn:
+            return [decode(row[0]) for row in conn.execute(sql + " ORDER BY r.sequence DESC", params)]
 
     def latest_dispatch_run(self, event_id):
         with self.connection() as conn:

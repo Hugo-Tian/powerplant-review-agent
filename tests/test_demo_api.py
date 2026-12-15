@@ -73,7 +73,7 @@ class ApiTests(unittest.TestCase):
                 'priority_review': {'suggested_priority': None, 'evidence': ''}}
         self.assertEqual(self.client.post(url, json={'understanding': data}).status_code, 422)
         normal = deepcopy(REQUEST)
-        normal['order'].update(content='复查轴承运行正常，无缺陷', title='轴承复查')
+        normal['order'].update(content='复查轴承运行正常，无缺陷', title='轴承复查', level=None, defect_status='absent')
         self.client.post('/predict', json=normal).raise_for_status()
         data['defect_review']['evidence'] = '运行正常，无缺陷'
         run = self.client.post(url, json={'understanding': data}).json()

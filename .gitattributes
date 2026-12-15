@@ -7,3 +7,6 @@
 *.json text eol=lf
 *.png binary
 *.woff2 binary
+# The two evaluation snapshots are addressed by SHA-256 in the ablation reports.
+data/eval/multi_vs_single_repeated.json -text whitespace=cr-at-eol
+data/eval/multi_vs_single_round3_20261213.json -text whitespace=cr-at-eol

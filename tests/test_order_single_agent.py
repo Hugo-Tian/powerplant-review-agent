@@ -133,6 +133,14 @@ class OrderReviewTests(unittest.TestCase):
         self.assertTrue(run["suspected_emergency"]["flag"])
         self.assertFalse(run["fast_path"]["triggered"])
 
+    def test_single_review_cannot_dispatch_an_emergency_only_recipient(self):
+        turbine = dict(TURBINE, devices=[{"code": "TURBINE", "span": "汽轮机"}])
+        boiler = dict(BOILER, own_unit="must", own_unit_reason="本机组紧急须知晓",
+                      devices=[{"code": "TURBINE", "span": "汽轮机"}])
+        run = self.review([turbine, boiler], risk=dict(RISK, level="紧急", level_span="轴振升高"))
+        self.assertEqual([p["user_id"] for p in run["people"] if p["decision"] == "must"], ["t"])
+        self.assertIn("b", run["suspected_emergency"]["would_notify"])
+
     def test_rejecting_suspected_emergency_keeps_existing_roles_and_advisory_questions(self):
         question = "继续核对轴振测点的型号。"
         run = self.review([TURBINE, BOILER], risk=dict(RISK, level="紧急", level_span="轴振升高"),

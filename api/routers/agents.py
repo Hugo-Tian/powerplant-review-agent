@@ -63,10 +63,17 @@ def build_router(ctx: AppContext) -> APIRouter:
         )
         return ctx.store.save_urgency_run(event_id, UrgencyAgent(ctx.analyzer.config).run(box))
 
+    def include_pending(run: dict) -> dict:
+        pending = ctx.store.pending_reviews(run["event_id"])
+        if pending and pending[0]["run_id"] != run["run_id"]:
+            return {**run, "pending_review": pending[0], "requires_human": True}
+        return run
+
     def run_dispatch(event_id: str, *, understanding: dict | None = None) -> dict:
+        from core.agent_orchestrator import dispatch_prediction
         order = ctx.find_order(event_id)
         latest, users = ctx.dispatch_users(event_id)
-        prediction = ctx.apply_understanding(order, next(iter(latest.values()), None), understanding)
+        prediction = ctx.apply_understanding(order, dispatch_prediction(latest.values(), order), understanding)
         defect = ((prediction or {}).get("defect_review") or {}).get("status", order.get("defect_status"))
         if defect != "absent" and (off := ctx.agent_unavailable("工单审核")):
             return off
@@ -81,7 +88,7 @@ def build_router(ctx: AppContext) -> APIRouter:
             unit_orders=ctx.store.all_orders,
             tags_by_event=ctx.store.latest_tags_by_event,
         )
-        return ctx.store.save_dispatch_run(event_id, out)
+        return include_pending(ctx.store.save_dispatch_run(event_id, out))
 
     def run_consult(event_id: str) -> dict:
         order = ctx.find_order(event_id)
@@ -199,13 +206,13 @@ def build_router(ctx: AppContext) -> APIRouter:
         return run_dispatch(event_id, understanding=body.understanding if body else None)
 
     def run_multi_agent(event_id: str, *, mode: str = "multi_tiered", understanding: dict | None = None) -> dict:
+        from core.agent_orchestrator import MultiAgentDispatchOrchestrator, classify_lane, dispatch_prediction, rule_only
         order = ctx.find_order(event_id)
         latest, users = ctx.dispatch_users(event_id)
-        prediction = ctx.apply_understanding(order, next(iter(latest.values()), None), understanding)
+        prediction = ctx.apply_understanding(order, dispatch_prediction(latest.values(), order), understanding)
         defect = ((prediction or {}).get("defect_review") or {}).get("status", order.get("defect_status"))
-        from core.agent_orchestrator import MultiAgentDispatchOrchestrator, classify_lane
         lane = classify_lane(order, prediction, users)["lane"]
-        needs_llm = defect != "absent" and not (mode == "multi_tiered" and lane == "green")
+        needs_llm = not rule_only(mode, lane, defect)
         if needs_llm and (off := ctx.agent_unavailable("多智能体协作审核")):
             return off
         tags = [t["code"] for t in (prediction or {}).get("tags", [])]
@@ -218,10 +225,10 @@ def build_router(ctx: AppContext) -> APIRouter:
             unit_orders=ctx.store.all_orders,
             tags_by_event=ctx.store.latest_tags_by_event,
         )
-        return ctx.store.save_dispatch_run(event_id, out)
+        return include_pending(ctx.store.save_dispatch_run(event_id, out))
 
     @router.post("/orders/{event_id}/multi-agent-review", tags=["审核助手"],
-                 summary="分层多智能体协作审核：绿道免审 / 黄道单 Agent / 红道并行专家 + 安全守门员 + 条件对抗复核")
+                 summary="工单协作审核，可选择分层、全量岗位专家或整单主审加独立校验")
     def multi_agent_review(event_id: str, body: MultiAgentReviewInput | None = None):
         cfg = body or MultiAgentReviewInput()
         return run_multi_agent(event_id, mode=cfg.mode, understanding=cfg.understanding)
@@ -230,29 +237,37 @@ def build_router(ctx: AppContext) -> APIRouter:
                  dependencies=[Depends(require_roles("duty", "admin"))],
                  summary="值班人员确认或否定“疑似紧急”：确认后按规程推送本机组各专业（只由代码重算，不调用大模型）")
     def emergency_confirm(event_id: str, body: EmergencyConfirmInput):
-        run = ctx.store.latest_dispatch_run(event_id)
-        if run is None:
-            raise HTTPException(status_code=404, detail="这条工单还没有审核记录")
-        if (run.get("suspected_emergency") or {}).get("status") != "pending":
+        pending = ctx.store.pending_reviews(event_id)
+        if not pending:
+            if ctx.store.latest_dispatch_run(event_id) is None:
+                raise HTTPException(status_code=404, detail="这条工单还没有审核记录")
             raise HTTPException(status_code=409, detail="这条工单没有待确认的疑似紧急")
+        run = pending[0]
+        if body.run_id is not None and body.run_id != run["run_id"]:
+            raise HTTPException(status_code=409, detail="待确认记录已更新，请刷新后核对")
         from core.agent_dispatch import confirm_emergency
         _, users = ctx.dispatch_users(event_id)
         out = confirm_emergency(
             run, ctx.find_order(event_id), users, confirmed=body.confirmed, reviewer=body.reviewer, comment=body.comment
         )
-        return ctx.store.save_dispatch_run(event_id, out)
+        saved = ctx.store.save_dispatch_run(event_id, out, resolve_run_id=run["run_id"])
+        if saved is None:
+            raise HTTPException(status_code=409, detail="这条工单已处理或更新，请刷新后核对")
+        return saved
 
     @router.get("/orders/{event_id}/dispatch-review", tags=["审核助手"], summary="读取最近一次工单审核")
     def get_dispatch_review(event_id: str):
         run = ctx.store.latest_dispatch_run(event_id)
         if run is None:
             raise HTTPException(status_code=404, detail="这条工单还没有审核记录")
-        return run
+        return include_pending(run)
 
     @router.post("/dispatch/review-focus", tags=["审核助手"],
                  summary="对标为重点且尚无审核记录的工单，逐单复核风险与接收范围")
     def dispatch_review_focus(body: DispatchBatchInput = DispatchBatchInput()):
-        todo = ctx.dispatch_todo()
+        offline, todo = ctx.dispatch_queues()
+        if not ctx.analyzer.enabled:
+            todo = offline
         out = []
         for e in todo[: body.limit]:
             run = run_dispatch(e)
@@ -277,14 +292,18 @@ def build_router(ctx: AppContext) -> APIRouter:
             "level": run.get("level"),
             "created_at": run.get("created_at"),
         }
+        active = ctx.store.pending_reviews()
+        active_ids = {run["event_id"] for run in active}
         runs = ctx.store.latest_dispatch_runs()
         suspected, decided, fast, findings = [], [], [], []
-        for run in runs:
+        for run in active + [r for r in runs if r["event_id"] not in active_ids
+                             and (r.get("suspected_emergency") or {}).get("status") != "pending"]:
             sus, urg = run.get("suspected_emergency") or {}, run.get("urgency") or {}
             if sus.get("status") == "pending":
                 suspected.append(
                     head(run)
                     | {
+                        "run_id": run["run_id"],
                         "review_level": run.get("review_level"),
                         "urgency_level": urg.get("level"),
                         "urgency_span": urg.get("level_span"),
@@ -315,12 +334,14 @@ def build_router(ctx: AppContext) -> APIRouter:
                         "extra": [person(p["user_id"]) for p in run["extra"]],
                     }
                 )
+        offline, todo = ctx.dispatch_queues()
         return {
             "suspected": suspected,
             "decided": decided[:20],
             "fast_path": fast[:20],
             "findings": findings[:30],
-            "todo": len(ctx.dispatch_todo()),
+            "todo": len(todo),
+            "offline_todo": len(offline),
             "dispatched": len(runs),
         }
 

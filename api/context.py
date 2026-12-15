@@ -7,6 +7,7 @@ from fastapi import FastAPI, HTTPException
 
 from api.schemas import BEHAVIOR_WINDOW_DAYS, PROFILE_TTL, SIMILAR_GAP, Prediction, Weights
 from core.inference import UserProfile, WorkOrder
+from core.dispatch_risk import absence_conflict
 from core.profile_builder import build_profile
 from core.similar import SimilarityIndex, order_text
 
@@ -171,11 +172,21 @@ class AppContext:
                  for u in self.store.list_users() if u.get("role")]
         return latest, users
 
-    def dispatch_todo(self) -> list[str]:
+    def dispatch_queues(self) -> tuple[list[str], list[str]]:
+        """Prioritize conflicting no-defect reports, even for old predictions."""
         done = self.store.dispatched_events()
-        flagged = {e for (_, e), r in self.store.latest_results().items()
-                   if (triage := r.get("triage") or {}).get("needs_dispatch_review", triage.get("needs_review"))}
-        return [o["event_id"] for o in self.store.all_orders() if o["event_id"] in flagged and o["event_id"] not in done]
+        orders = {o["event_id"]: o for o in self.store.all_orders() if o["event_id"] not in done}
+        offline, flagged = set(), set()
+        for (_, event_id), result in self.store.latest_results().items():
+            if event_id not in orders:
+                continue
+            triage = result.get("triage") or {}
+            if absence_conflict(orders[event_id], result):
+                offline.add(event_id)
+            elif triage.get("needs_dispatch_review", triage.get("needs_review")):
+                flagged.add(event_id)
+        first = [e for e in orders if e in offline]
+        return first, first + [e for e in orders if e in flagged and e not in offline]
 
     @staticmethod
     def apply_understanding(order: dict, prediction: dict | None, understanding: dict | None) -> dict | None:

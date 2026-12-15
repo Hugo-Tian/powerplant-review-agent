@@ -7,6 +7,7 @@ from dataclasses import asdict, dataclass
 from typing import Optional
 
 from core.inference_types import UserProfile
+from core.dispatch_risk import absence_conflict
 from core.knowledge import location_only
 from core.matching import MatchingEngine
 from core.policy import NAMES as POLICY_DEVICE_NAMES, ROLE_RULES
@@ -213,8 +214,15 @@ class PushPredictor:
                               confirmed_core_device=confirmed_core,
                               gray_dispatch=gray_score_needs_dispatch(
                                   result.score, tags, order, profile, level, defect['status']))
+        public_analysis = analysis.to_public() if analysis else None
         if defect['status'] == 'absent':
-            review_queue["needs_dispatch_review"] = False
+            conflict = absence_conflict(asdict(order), {"defect_review": defect, "priority_review": priority,
+                                                       "analysis": public_analysis})
+            review_queue["needs_dispatch_review"] = conflict
+            if conflict:
+                review_queue["needs_review"] = True
+                review_queue["reasons"].append("无缺陷标记与风险线索冲突，需值班核实")
+                result.push_reasons = ["缺陷状态与风险线索冲突，暂缓派发并核实"]
         displayed_priority = priority
         if mode == "rule_tfidf_priority_14b":
             suggestion = priority["suggested_priority"]
@@ -229,9 +237,10 @@ class PushPredictor:
                     review_queue["needs_dispatch_review"] = True
         return {**asdict(result), "tags": tags, "inference_mode": mode,
                 "effective_level": level, "defect_review": defect, "priority_review": priority,
-                "display_result": display_result(defect, displayed_priority),
+                "display_result": "待确认" if defect["status"] == "absent" and review_queue["needs_dispatch_review"]
+                                  else display_result(defect, displayed_priority),
                 "triage": review_queue,
-                "analysis": analysis.to_public() if analysis else None,
+                "analysis": public_analysis,
                 "model_version": "weighted-matching-v3",
                 "confidence": None,
                 "confidence_note": "未进行概率校准；score 是匹配分，标签 confidence 是启发式提取权重。"}

@@ -1,8 +1,8 @@
-"""Benchmark Single-Agent (OrderReviewAgent) vs. Tiered Multi-Agent vs. Full Multi-Agent
+"""Compare single, tiered, full-specialist and primary-plus-verifier order audits
 on the 24-order holdout set (hard_cases_holdout.json + hard_cases_holdout2.json, 72 role judgments).
 
 Usage:
-  python scripts/eval_multi_vs_single.py --env-file llm.env.bat --out data/eval/multi_vs_single_comparison.json
+  python scripts/eval_multi_vs_single.py --env-file llm.env.bat --repeats 3
 """
 from __future__ import annotations
 
@@ -18,14 +18,13 @@ import time
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-sys.path.insert(0, str(ROOT / "scripts"))
 
-from core.agent_dispatch import OrderReviewAgent  # noqa: E402
-from core.agent_orchestrator import MultiAgentDispatchOrchestrator  # noqa: E402
+from core.agent_dispatch import OrderReviewAgent, confirm_emergency  # noqa: E402
+from core.agent_orchestrator import MODES, MultiAgentDispatchOrchestrator, classify_lane, dispatch_prediction  # noqa: E402
 from core.inference import PushPredictor, UserProfile, WorkOrder  # noqa: E402
 from core.knowledge import rule_synonyms  # noqa: E402
 from core.llm import LLMConfig, add_term  # noqa: E402
-from simulate_review import judge_devices  # noqa: E402
+from core.policy import judge_devices  # noqa: E402
 
 PROFILES = [
     {
@@ -50,6 +49,31 @@ PROFILES = [
 THRESHOLD = 0.5
 
 
+def evaluation_profiles(extended: bool) -> list[dict]:
+    profiles = list(PROFILES)
+    if extended:
+        for uid, role, devices in (("thermal", "热控专工", {"DCS": 1.0, "INSTRUMENT": 1.0}),
+                                    ("generator", "发电机专工", {"GENERATOR": 1.0, "EXCITER": 0.9})):
+            profiles.append({**PROFILES[0], "user_id": f"synthetic-{uid}", "role": role,
+                             "name": role, "device_interests": devices})
+    return profiles
+
+
+def route_audit(prepared: list[dict]) -> dict:
+    """Run the deterministic router only. Keep reference labels outside model inputs."""
+    rows = []
+    for item in prepared:
+        route = classify_lane(item["order"], item["prediction"], item["users"])
+        case = item["case"]
+        low = (case.get("true_level") == "紧急" and case.get("level") != "紧急"
+               and case.get("defect_status") != "absent")
+        rows.append({"event_id": case["event_id"], "underreported": low, **route})
+    return {"orders": len(rows), "lanes": dict(Counter(r["lane"] for r in rows)),
+            "underreported_ids": [r["event_id"] for r in rows if r["underreported"]],
+            "underreported_outside_red": [r["event_id"] for r in rows if r["underreported"] and r["lane"] != "red"],
+            "per_order": rows}
+
+
 def load_env_file(path: Path) -> None:
     for line in path.read_text(encoding="utf-8", errors="ignore").splitlines():
         s = line.strip()
@@ -68,27 +92,45 @@ def prepare_cases(case_files: list[Path], limit: int = 0) -> list[dict]:
 
 
 ORDER_FIELDS = ("event_id", "title", "content", "level", "unit_no", "device_type_name",
-                "manufacturer_name", "model_code", "kks_code", "event_type")
+                "manufacturer_name", "model_code", "kks_code", "event_type", "defect_status")
 
 
-def case_to_order(case: dict) -> dict:
+def case_to_order(case: dict, *, strip_demo=False) -> dict:
     order = {k: case[k] for k in ORDER_FIELDS if k in case}
+    if strip_demo:
+        order["title"] = order["title"].removeprefix("【模拟】")
+        order["content"] = order["content"].removeprefix("本条为虚构演示工单。")
     order.setdefault("defect_status", "present")
     return order
 
 
 def reference_push(case: dict, profile: dict) -> bool:
+    if case.get("defect_status") == "absent":
+        return False
+    level = case.get("true_level") or case.get("level")
+    if level == "紧急" and case.get("unit_no") in profile["responsible_units"]:
+        return True
     score, _ = judge_devices(
         profile["role"],
         profile["responsible_units"],
         case.get("unit_no"),
         set(case.get("true_devices") or []),
-        case.get("true_level") or case.get("level"),
+        level,
     )
     return score >= THRESHOLD
 
 
-def evaluate_mode(mode: str, prepared: list[dict], cfg: LLMConfig, workers: int) -> dict:
+def duty_alert_counts(per_order: list[dict]) -> dict:
+    """Count orders sent for duty confirmation, independently of their recipient decisions."""
+    return {
+        "emergency_orders": sum(row["expected_emergency"] for row in per_order),
+        "emergencies_flagged": sum(row["expected_emergency"] and row["suspected_emergency"] for row in per_order),
+        "non_emergencies_flagged": sum(not row["expected_emergency"] and row["suspected_emergency"] for row in per_order),
+    }
+
+
+def evaluate_mode(mode: str, prepared: list[dict], cfg: LLMConfig, workers: int, *, profiles=None) -> dict:
+    profiles = profiles or PROFILES
     def run_one(item: dict) -> dict:
         order = item["order"]
         pred = item["prediction"]
@@ -100,7 +142,12 @@ def evaluate_mode(mode: str, prepared: list[dict], cfg: LLMConfig, workers: int)
             agent = MultiAgentDispatchOrchestrator(cfg, mode=mode)
         run = agent.run(order, pred, users, similar=lambda k: [], feedback_rows=lambda ids: [])
         elapsed = time.monotonic() - t0
-        return {"case": item["case"], "run": run, "elapsed": elapsed}
+        simulated = run
+        if (run.get("suspected_emergency") or {}).get("status") == "pending" and "roles" in run:
+            case = item["case"]
+            confirmed = case.get("defect_status") != "absent" and (case.get("true_level") or case.get("level")) == "紧急"
+            simulated = confirm_emergency(run, order, users, confirmed=confirmed, reviewer="离线模拟")
+        return {"case": item["case"], "run": run, "elapsed": elapsed, "simulated": simulated}
 
     outputs = []
     with ThreadPoolExecutor(max_workers=workers) as pool:
@@ -108,8 +155,10 @@ def evaluate_mode(mode: str, prepared: list[dict], cfg: LLMConfig, workers: int)
         for fut in as_completed(futs):
             outputs.append(fut.result())
 
-    # Score against reference answers
+    # Score the current recommendation; keep unconfirmed emergency coverage in its own bucket.
     role_total = role_agree = missed = false_push = needs_human = order_exact = 0
+    pending_expected = pending_unexpected = 0
+    immediate_true_push = expected_push_total = simulated_duty_agree = 0
     lanes: Counter[str] = Counter()
     critic_count = 0
     latencies: list[float] = []
@@ -135,42 +184,84 @@ def evaluate_mode(mode: str, prepared: list[dict], cfg: LLMConfig, workers: int)
         if orch_info.get("critic_triggered"):
             critic_count += 1
 
-        pushed_ids = {
-            p["user_id"]
-            for p in run.get("people") or []
-            if p.get("decision") in ("must", "reference")
-        }
-        human_ids = {p["user_id"] for p in run.get("needs_human") or []}
+        emergency = run.get("suspected_emergency") or {}
+        pending = set(emergency.get("would_notify") or []) if emergency.get("status") == "pending" else set()
 
         all_match = True
-        for prof in PROFILES:
+        role_detail = {}
+        decisions = {p["user_id"]: p.get("decision") for p in run.get("people") or []}
+        after = {p["user_id"]: p.get("decision") for p in out["simulated"].get("people") or []}
+        for prof in profiles:
             uid = prof["user_id"]
             expected = reference_push(case, prof)
             role_total += 1
-            if uid in human_ids:
+            decision = decisions.get(uid)
+            actual = decision in ("must", "reference")
+            expected_push_total += int(expected)
+            immediate_true_push += int(expected and actual)
+            simulated = after.get(uid)
+            if simulated in ("must", "reference", "none") and (simulated != "none") == expected:
+                simulated_duty_agree += 1
+            if uid in decisions and uid in pending and not actual:
+                pending_expected += int(expected)
+                pending_unexpected += int(not expected)
+                all_match = False
+                verdict = "pending_emergency"
+            elif decision not in ("must", "reference", "none"):
                 needs_human += 1
                 all_match = False
+                verdict = "needs_human"
             else:
-                actual = uid in pushed_ids
                 if actual == expected:
                     role_agree += 1
+                    verdict = "ok"
                 else:
                     all_match = False
                     if expected and not actual:
                         missed += 1
+                        verdict = "missed"
                     elif actual and not expected:
                         false_push += 1
+                        verdict = "false_push"
+            role_detail[prof["role"]] = {"expected_push": expected, "decision": decision, "verdict": verdict,
+                                         "simulated_decision": simulated}
         if all_match:
             order_exact += 1
         per_order.append({
             "event_id": case["event_id"],
             "status": run.get("status"),
+            "level": run.get("level"),
+            "requires_human": run.get("requires_human"),
+            "usage": usage,
+            "stage_usage": orch_info.get("stage_usage", {}),
+            "primary_pending": orch_info.get("primary_pending"),
+            "critic_questions": orch_info.get("critic_questions", []),
+            "role_issues": {role: report["error"] for role, report in (run.get("roles") or {}).items()
+                            if report.get("error")},
             "lane": orch_info.get("lane", "single"),
             "critic_triggered": bool(orch_info.get("critic_triggered")),
             "tokens": tot_tok,
             "calls": usage.get("calls", 0),
             "elapsed_sec": round(out["elapsed"], 2),
             "all_match": all_match,
+            "roles": role_detail,
+            "urgency_level": (run.get("urgency") or {}).get("level"),
+            "veto_level": orch_info.get("veto_level"),
+            "veto_span": orch_info.get("veto_span"),
+            "veto_verified": orch_info.get("veto_verified"),
+            "primary_level": orch_info.get("primary_level"),
+            "expected_emergency": case.get("defect_status") != "absent" and (case.get("true_level") or case.get("level")) == "紧急",
+            "suspected_emergency": bool((run.get("suspected_emergency") or {}).get("flag")),
+            "pending_candidates": sorted(uid for uid in pending if decisions.get(uid) not in ("must", "reference")),
+            "initial_decisions": orch_info.get("initial_decisions"),
+            "critic_revisions": orch_info.get("critic_revisions") or [],
+            "questions": run.get("questions") or [],
+            "lane_reasons": orch_info.get("lane_reasons"),
+            "critic_reason": orch_info.get("critic_reason"),
+            "facility_exclusion": orch_info.get("facility_exclusion", False),
+            "emergency_applied_roles": orch_info.get("emergency_applied_roles"),
+            "critic_revised_roles": orch_info.get("critic_revised_roles"),
+            "error": run.get("error"),
         })
 
     n = len(outputs)
@@ -184,6 +275,13 @@ def evaluate_mode(mode: str, prepared: list[dict], cfg: LLMConfig, workers: int)
         "missed_push": missed,
         "false_push": false_push,
         "needs_human": needs_human,
+        "pending_expected": pending_expected,
+        "pending_unexpected": pending_unexpected,
+        "expected_push_total": expected_push_total,
+        "immediate_true_push": immediate_true_push,
+        "simulated_duty_agree": simulated_duty_agree,
+        **duty_alert_counts(per_order),
+        "error_orders": sum(bool(o["error"] or o["status"] == "error") for o in per_order),
         "avg_prompt_tokens": round(statistics.mean(prompt_toks), 1) if n else 0.0,
         "avg_completion_tokens": round(statistics.mean(comp_toks), 1) if n else 0.0,
         "avg_total_tokens": round(statistics.mean(total_toks), 1) if n else 0.0,
@@ -195,73 +293,105 @@ def evaluate_mode(mode: str, prepared: list[dict], cfg: LLMConfig, workers: int)
     }
 
 
-def main() -> None:
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--env-file", default=str(ROOT / "llm.env.bat"))
-    ap.add_argument("--limit", type=int, default=0, help="Limit number of orders (0 = all 24)")
-    ap.add_argument("--workers", type=int, default=4)
-    ap.add_argument("--modes", nargs="+", default=["single", "multi_tiered", "multi_full"])
-    ap.add_argument("--out", default=str(ROOT / "data/eval/multi_vs_single_comparison.json"))
-    args = ap.parse_args()
+def prepare_inputs(cases: list[dict], *, profiles=None, strip_demo=False) -> list[dict]:
+    for name, code in rule_synonyms():
+        add_term(name, "device_type", code)
+    predictor = PushPredictor()
+    prepared = []
+    for case in cases:
+        order = case_to_order(case, strip_demo=strip_demo)
+        wo = WorkOrder(**order)
+        users, predictions = [], []
+        for prof in profiles or PROFILES:
+            profile = UserProfile(**{k: v for k, v in prof.items() if k != "name"})
+            res = predictor.predict(wo, profile)
+            predictions.append(res)
+            users.append({
+                "user_id": prof["user_id"], "name": prof["name"], "role": prof["role"],
+                "responsible_units": prof["responsible_units"], "current_score": float(res["score"]),
+                "currently_pushed": bool(res["score"] >= THRESHOLD),
+            })
+        prepared.append({"case": case, "order": order, "prediction": dispatch_prediction(predictions, order), "users": users})
+    return prepared
 
+
+def summarize_runs(mode: str, runs: list[dict]) -> dict:
+    numeric = ("role_agree", "role_accuracy", "order_exact_agree", "missed_push", "false_push", "needs_human",
+               "pending_expected", "pending_unexpected", "immediate_true_push", "expected_push_total", "simulated_duty_agree",
+               "avg_total_tokens", "avg_model_calls", "median_latency_sec",
+               "critic_triggered", "error_orders", "emergency_orders", "emergencies_flagged", "non_emergencies_flagged")
+    agg = {"mode": mode, "runs": len(runs), "role_total": runs[0]["role_total"], "per_run": runs}
+    for key in numeric:
+        if key == "role_accuracy":
+            values = [r["role_agree"] / r["role_total"] if r["role_total"] else 0.0 for r in runs]
+        else:
+            values = [r[key] for r in runs]
+        agg[key] = {"mean": round(statistics.mean(values), 4), "min": round(min(values), 4), "max": round(max(values), 4)}
+    agg["role_accuracy_mean"] = agg["role_accuracy"]["mean"]
+    return agg
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--env-file", default=str(ROOT / "llm.env.bat"))
+    ap.add_argument("--limit", type=int, default=0, help="Limit number of orders (0 = all selected)")
+    ap.add_argument("--all-holdouts", action="store_true", help="Use all six synthetic holdout sets")
+    ap.add_argument("--five-roles", action="store_true", help="Add instrumentation and generator specialists")
+    ap.add_argument("--strip-demo", action="store_true", help="Remove only the two synthetic data prefixes")
+    ap.add_argument("--route-only", action="store_true", help="Offline deterministic routing, no model or API key")
+    ap.add_argument("--workers", type=int, default=4)
+    ap.add_argument("--repeats", type=int, default=3)
+    ap.add_argument("--modes", nargs="+", choices=("single", *MODES), default=["single", *MODES])
+    ap.add_argument("--out", help="New JSON path. Existing reports will not be overwritten.")
+    args = ap.parse_args()
+    if args.repeats < 1 or args.workers < 1 or args.limit < 0 or len(set(args.modes)) != len(args.modes):
+        ap.error("repeats and workers must be positive, limit non-negative, and modes unique")
+    stem = "routing" if args.route_only else "multi_vs_single"
+    out_path = Path(args.out) if args.out else ROOT / "data/eval" / f"{stem}_{time.time_ns()}.json"
+    if out_path.exists():
+        ap.error(f"report already exists: {out_path}")
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    files = [ROOT / f"data/synthetic/hard_cases_holdout{suffix}.json"
+             for suffix in (("", 2, 3, 4, 5, 6) if args.all_holdouts else ("", 2))]
+    cases = prepare_cases(files, limit=args.limit)
+    profiles = evaluation_profiles(args.five_roles)
+    prepared = prepare_inputs(cases, profiles=profiles, strip_demo=args.strip_demo)
+    metadata = {"source_files": [p.name for p in files], "profiles": [p["role"] for p in profiles],
+                "strip_demo": args.strip_demo}
+    if args.route_only:
+        audit = {"mode": "offline_route_only", **metadata, **route_audit(prepared)}
+        out_path.write_text(json.dumps(audit, ensure_ascii=False, indent=2), encoding="utf-8")
+        print(f"Offline router: {audit['orders']} orders, {audit['lanes']}, outside red: {audit['underreported_outside_red']}")
+        return
     if args.env_file and Path(args.env_file).is_file():
         load_env_file(Path(args.env_file))
     cfg = LLMConfig.from_env()
     if not cfg.enabled:
         raise SystemExit("LLM not configured; check --env-file")
 
-    for name, code in rule_synonyms():
-        add_term(name, "device_type", code)
-
-    cases = prepare_cases(
-        [ROOT / "data/synthetic/hard_cases_holdout.json", ROOT / "data/synthetic/hard_cases_holdout2.json"],
-        limit=args.limit,
-    )
-    predictor = PushPredictor()
-    prepared = []
-    for case in cases:
-        order = case_to_order(case)
-        wo = WorkOrder(**order)
-        users = []
-        first_pred = None
-        for prof in PROFILES:
-            up = UserProfile(**{k: v for k, v in prof.items() if k != "name"})
-            res = predictor.predict(wo, up)
-            if first_pred is None:
-                first_pred = res
-            users.append({
-                "user_id": prof["user_id"], "name": prof["name"], "role": prof["role"],
-                "responsible_units": prof["responsible_units"],
-                "current_score": float(res["score"]),
-                "currently_pushed": bool(res["score"] >= THRESHOLD),
-            })
-        # Merge triage across all 3 users so needs_dispatch_review reflects any user's ambiguity
-        any_dispatch = any(
-            (predictor.predict(wo, UserProfile(**{k: v for k, v in prof.items() if k != "name"})).get("triage") or {}).get("needs_dispatch_review")
-            for prof in PROFILES
-        )
-        merged_pred = dict(first_pred)
-        merged_triage = dict(merged_pred.get("triage") or {})
-        merged_triage["needs_dispatch_review"] = any_dispatch
-        merged_pred["triage"] = merged_triage
-        prepared.append({"case": case, "order": order, "prediction": merged_pred, "users": users})
-
-    summary = {"model": cfg.model, "cases": len(prepared), "results": {}}
-    for mode in args.modes:
-        print(f"[benchmark] running mode={mode} on {len(prepared)} orders (workers={args.workers})...", flush=True)
-        res = evaluate_mode(mode, prepared, cfg, workers=args.workers)
-        summary["results"][mode] = res
-        print(
-            f"  -> {mode}: agree={res['role_agree']}/{res['role_total']} ({res['role_accuracy']*100:.1f}%), "
-            f"missed={res['missed_push']}, false={res['false_push']}, human={res['needs_human']}, "
-            f"avg_tokens={res['avg_total_tokens']}, avg_calls={res['avg_model_calls']}, "
-            f"median_lat={res['median_latency_sec']}s, lanes={res['lanes']}, critic={res['critic_triggered']}",
-            flush=True,
-        )
-
-    out_path = Path(args.out)
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
+    summary = {**metadata, "model": cfg.model, "cases": len(prepared), "repeats": args.repeats, "modes": args.modes,
+               "workers": args.workers, "push_threshold": THRESHOLD, "thinking": cfg.thinking,
+               "scoring": "Immediate recommendations. Pending emergency candidates are scored separately. "
+                          "Simulated duty uses reference urgency to confirm or reject pending cases only. "
+                          "Min and max are observed across repeated runs on the same holdout.",
+               "results": {}}
+    by_mode = {mode: [] for mode in args.modes}
+    for rep in range(args.repeats):
+        for mode in args.modes:
+            print(f"[benchmark] mode={mode} run {rep + 1}/{args.repeats} on {len(prepared)} orders "
+                  f"(workers={args.workers})...", flush=True)
+            result = evaluate_mode(mode, prepared, cfg, workers=args.workers, profiles=profiles)
+            by_mode[mode].append(result)
+            summary["results"][mode] = summarize_runs(mode, by_mode[mode])
+            checkpoint = out_path.with_suffix(out_path.suffix + ".tmp")
+            checkpoint.write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
+            checkpoint.replace(out_path)
+            print(f"  -> agree={result['role_agree']}/{result['role_total']}, missed={result['missed_push']}, "
+                  f"false={result['false_push']}, pending_expected={result['pending_expected']}, "
+                  f"pending_unexpected={result['pending_unexpected']}, errors={result['error_orders']}", flush=True)
+            model_rows = [r for r in result["per_order"] if r["lane"] != "green"]
+            if model_rows and all(r["error"] and not r["calls"] for r in model_rows):
+                raise SystemExit("Model unavailable for the entire round; partial diagnostics saved.")
     print(f"[benchmark] saved to {out_path}", flush=True)
 
 

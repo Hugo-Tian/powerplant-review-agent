@@ -1,0 +1,7 @@
+{
+  "outputs": {"stock:1": "A 区有 13 件库存", "quality:1": "合格率 98.537%"},
+  "evidence": [
+    {"tool": "stock:1", "fact": "库存 13 件", "quote": "13 件库存"},
+    {"tool": "quality:1", "fact": "合格率 98.54%"}
+  ]
+}

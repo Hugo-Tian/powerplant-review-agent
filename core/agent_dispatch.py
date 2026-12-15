@@ -8,17 +8,19 @@ from __future__ import annotations
 import json
 import time
 import uuid
+from copy import deepcopy
 from typing import Callable, Optional
 
 from core import usage as token_usage
 from core.agent import RESULT_CHARS, TOOL_LABELS, TOOLS, unverified_numbers
 from core.agent_openjiuwen import _api_base, _jw_provider, _run_coro, available, import_error
-from core.knowledge import lookup
-from core.policy import policy_view
+from core.dispatch_risk import absence_conflict, risk_terms
+from core.knowledge import LOCATION_SUFFIXES, lookup, rule_synonyms
+from core.policy import NAMES, ROLE_RULES, policy_view
 
 from core.priority import PRIORITIES, normalize_priority
 
-AGENT_VERSION = "dispatch-order-v5-openjiuwen"
+AGENT_VERSION = "dispatch-order-v6-openjiuwen"
 INITIAL_READS = ("get_order", "get_push_policy", "role_members")
 ORDER_BUDGET = 8
 MAX_ITERATIONS = 12
@@ -100,7 +102,7 @@ def order_prompt(roles: list[str], devices: dict[str, str]) -> str:
    本地判级建议紧急而生效等级未到紧急时，要用原文核对风险及受影响的本机组岗位。岗位建议按当前生效等级提交，仅因疑似紧急新增的范围交值班确认。确认紧急时本机组的规程由代码执行。
    有明确歧义才用部件知识库查证，区别设备本体异常、仪表异常和仅作地点的设备名称。
    可用设备代码为 {json.dumps(devices, ensure_ascii=False)}。设备证据必须逐字来自原文。
-3. 每项判断附 evidence，注明已提供的来源或本轮实际读取的工具及具体事实。历史审核须核对当时的岗位。
+3. 每项判断附 evidence，注明已提供的来源或本轮实际读取的工具及具体事实。get_order 的 fact 逐字摘自标题或正文，推送时提交核心设备代码和引文。历史审核须核对当时的岗位。
    只有缺失事实会改变某岗位、某接收范围的判断时，才为该范围选择 needs_human 并在理由中说明。
    其他证据充分的范围照常提交。questions 只写确实影响接收范围的补问。最多读取 {ORDER_BUDGET} 次工具。
 调用 submit_order_review 提交一次完整结果。"""
@@ -234,6 +236,29 @@ def check_evidence(args: dict, trace: Trace, notes: list[str]) -> list[dict]:
     return evidence
 
 
+def quoted_devices(quote: str, text: str) -> set[str]:
+    """Match names inside this exact quote, checking location suffixes in the original text."""
+    from core.nlp import DEVICE_TYPE_DICT
+    if not quote or quote not in text:
+        return set()
+    names = {**dict(rule_synonyms()), **DEVICE_TYPE_DICT}
+    names.update({name: code for code, name in NAMES.items()})
+    matches = set()
+    start = text.find(quote)
+    while start >= 0:
+        for name, code in names.items():
+            if not name:
+                continue
+            pos = quote.find(name)
+            while pos >= 0:
+                if not text.startswith(LOCATION_SUFFIXES, start + pos + len(name)):
+                    matches.add(code)
+                    break
+                pos = quote.find(name, pos + 1)
+        start = text.find(quote, start + 1)
+    return matches
+
+
 def validate_role_decision(args: dict, trace: Trace, order: dict, devices_ok: dict[str, str],
                            base_level: Optional[str] = None) -> dict:
     """Code checks on one role's submission: whitelisted devices quoted from the text, escalation only upwards
@@ -249,6 +274,8 @@ def validate_role_decision(args: dict, trace: Trace, order: dict, devices_ok: di
             notes.append(f"设备代码 {code} 不在词表内，已丢弃")
         elif not span or span not in text:
             notes.append(f"设备 {code} 引用的原文找不到，已丢弃")
+        elif code not in quoted_devices(span, text):
+            notes.append(f"设备 {code} 与引文不符、含义不明或只作地点，已丢弃")
         elif code not in {x["code"] for x in devices}:
             devices.append({"code": code, "name": devices_ok[code], "span": span})
     escalation = None
@@ -261,6 +288,10 @@ def validate_role_decision(args: dict, trace: Trace, order: dict, devices_ok: di
         else:
             escalation = {"level": up, "span": span}
     evidence = check_evidence(args, trace, notes)
+    for item in evidence:
+        if item["tool"] == "get_order" and item["fact"] not in text:
+            item["unverified_quote"] = True
+            notes.append("工单事实未在原文中找到，不能作为已核实的证据")
     decisions = {}
     for rel in RELATIONS:
         d = args.get(rel) if isinstance(args.get(rel), str) else None
@@ -271,14 +302,26 @@ def validate_role_decision(args: dict, trace: Trace, order: dict, devices_ok: di
             notes.append(f"{RELATIONS[rel]}的接收范围需人工核对")
         elif d not in allowed:
             notes.append(f"{RELATIONS[rel]}的判断无效，需人工判断")
-    if not evidence:
+    verified = any(not e.get("unverified") and not e.get("unverified_quote") for e in evidence)
+    if not verified:
         notes.append("没有有效证据，本岗位判断需人工核对")
     return {"devices": devices, "escalation": escalation, "decisions": decisions, "evidence": evidence,
-            "summary": str(args.get("summary") or "")[:160], "valid_evidence": bool(evidence), "notes": notes}
+            "summary": str(args.get("summary") or "")[:160], "valid_evidence": verified, "notes": notes}
 
 
 def relation(order: dict, units: list[str]) -> str:
     return "own_unit" if order.get("unit_no") and order["unit_no"] in units else "other_units"
+
+
+def has_core_device(role: str, result: dict, text: str) -> bool:
+    """Allow a validated device span or a direct order quotation naming a core device."""
+    core = ROLE_RULES.get(role, (set(), set()))[0]
+    devices = result.get("devices") or []
+    if devices:
+        return any(d["code"] in core for d in devices)
+    return any(e["tool"] == "get_order" and not e.get("unverified")
+               and core.intersection(quoted_devices(e["fact"], text))
+               for e in result.get("evidence") or [])
 
 
 def aggregate(order: dict, users: list[dict], roles: dict[str, dict], level: Optional[str] = None,
@@ -303,6 +346,8 @@ def aggregate(order: dict, users: list[dict], roles: dict[str, dict], level: Opt
                 "relation": rel, "relation_label": RELATIONS[rel], "decision": d,
                 "decision_label": DECISIONS.get(d, "需人工判断"), "by_policy": by_policy,
                 "current_score": u["current_score"], "currently_pushed": u["currently_pushed"]}
+        if pending_emergency and rel == "own_unit" and d is None:
+            item.update(pending_emergency=True, decision_label="待值班确认紧急推送")
         people.append(item)
         if push is None:
             unsure.append(item)
@@ -405,12 +450,23 @@ def confirm_emergency(run: dict, order: dict, users: list[dict], *, confirmed: b
     only, no model call). Rejected: keep the decisions, close the flag. Returns a new run record."""
     level = "紧急" if confirmed else run["level"]
     new = {k: v for k, v in run.items() if k not in ("run_id", "created_at")}
-    new.update(aggregate(order, users, run["roles"], level), level=level)
+    if not confirmed:
+        # v2 stored an emergency-only must over the original decision. Its former value is unknown.
+        new["roles"] = deepcopy(run["roles"])
+        for review in new["roles"].values():
+            own = ((review.get("result") or {}).get("decisions") or {}).get("own_unit") or {}
+            if own.pop("by_emergency", False):
+                reason = "旧审核仅保存了紧急覆盖结果，请按岗位职责重新核对"
+                own.update(decision=None, reason=reason)
+                review.update(status="incomplete", error=reason)
+    new.update(aggregate(order, users, new["roles"], level), level=level)
     new["suspected_emergency"] = dict(run.get("suspected_emergency") or {}, flag=False,
                                       status="confirmed" if confirmed else "rejected",
                                       reviewer=reviewer, comment=comment[:200])
     if "requires_human" in run:
         new["requires_human"] = bool(new["needs_human"] or not users)
+        if new.get("status") in ("ok", "partial") and not new.get("error") and (new.get("urgency") or {}).get("status") == "ok":
+            new["status"] = "partial" if new["requires_human"] else "ok"
     return new
 
 
@@ -434,17 +490,23 @@ def reviewed_roles(entries, roles, trace, order, devices, base_level, hold):
             error = "尚未核对工单、岗位规程或接收名册"
         else:
             decision = validate_role_decision(rows[0], trace, order, devices, base_level)
-            verified = any(not e.get("unverified") for e in decision["evidence"])
             error = ""
             if hold:
                 error = "待补充整单关键信息"
-            elif not verified:
+            elif not decision["valid_evidence"]:
                 error = "缺少已核实的证据"
             if error:
                 for rel in decision["decisions"].values():
                     rel["decision"] = None
                 decision["notes"].append(error)
-            elif any(row["decision"] is None for row in decision["decisions"].values()):
+            elif any(rel["decision"] in PUSHES for rel in decision["decisions"].values()) and (
+                    (rows[0].get("devices") and not decision["devices"]) or
+                    not has_core_device(role, decision, order["title"] + "\n" + order.get("content", ""))):
+                for rel in decision["decisions"].values():
+                    if rel["decision"] in PUSHES:
+                        error = "推送所引设备未能核实为本岗位核心设备"
+                        rel.update(decision=None, reason=error)
+            if not error and any(row["decision"] is None for row in decision["decisions"].values()):
                 error = "部分接收范围需人工核对"
         result[role] = {"status": "incomplete" if error else "ok", "result": decision, "error": error or None}
     return result
@@ -492,6 +554,20 @@ class OrderReviewAgent:
                 "notes": [], "evidence": [], "steps": [], "tool_calls": 0, "duration_ms": 0, "usage": token_usage.empty()}
         suspected = {"flag": False, "status": None, "by_urgency_agent": False,
                      "by_roles": [], "by_states": [], "would_notify": []}
+        if absence_conflict(order, p):
+            terms = risk_terms(order)
+            reason = "无缺陷标记与风险线索冲突，请核对缺陷状态和紧急程度"
+            suspected.update(flag=True, status="pending", risk_terms=terms,
+                             by_states=[s for s in (p.get("analysis") or {}).get("states") or []
+                                        if s.get("severity") == "failed"],
+                             would_notify=[u["user_id"] for u in users
+                                           if relation(order, u["responsible_units"]) == "own_unit"])
+            risk.update(status="incomplete", reason=reason, level_span=next(
+                (t for t in terms if t in text), None))
+            return {**record, **aggregate(order, users, {}, pending_emergency=True),
+                    "status": "partial", "level": None, "roles": {}, "urgency": risk,
+                    "suspected_emergency": suspected, "questions": [reason], "requires_human": True,
+                    "steps": [], "tool_calls": 0, "usage": trace.usage, "duration_ms": 0, "error": None}
         if defect == "absent":
             excluded = {r: {"result": {"decisions": {rel: {"decision": "none"} for rel in RELATIONS}}} for r in roles}
             return {**record, **aggregate(order, users, excluded), "status": "ok", "level": None,
@@ -544,13 +620,13 @@ class OrderReviewAgent:
         questions = list(dict.fromkeys(questions))
         hold = defect == "unknown" or not order.get("unit_no") or base not in LEVELS
         role_out = reviewed_roles(submission.get("roles"), roles, trace, order, devices, base, hold=hold)
-        dispatch = aggregate(order, users, role_out, base, pending_emergency=local_emergency)
         failed = [s for s in (p.get("analysis") or {}).get("states") or [] if s.get("severity") == "failed"]
         raised_to_emergency = risk_ok and risk["level"] == "紧急"
         if base != "紧急" and (local_emergency or raised_to_emergency or failed or filed == "紧急"):
             suspected.update(flag=True, status="pending", by_urgency_agent=raised_to_emergency,
                              by_states=failed, would_notify=[u["user_id"] for u in users
                                                             if relation(order, u["responsible_units"]) == "own_unit"])
+        dispatch = aggregate(order, users, role_out, base, pending_emergency=suspected["flag"])
         if local_emergency:
             suspected["local_priority_suggestion"] = {"suggested_priority": "紧急", "evidence": quote}
         incomplete = hold or not roles or bool(dispatch["needs_human"])

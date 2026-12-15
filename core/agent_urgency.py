@@ -15,6 +15,7 @@ import uuid
 from typing import Callable, Optional
 
 from core.agent import TOOL_LABELS
+from core.dispatch_risk import absence_conflict, risk_terms
 from core.agent_dispatch import (GET_ORDER, LEVELS, NO_ARGS, Trace, _SPECS, available, build_agent, check_evidence,
                                  component_lookup, import_error, invoke_traced, level_rank, order_view, teardown,
                                  wrap_tools, _run_coro)
@@ -127,10 +128,14 @@ class UrgencyAgent:
         start = time.monotonic()
         order = box.order
         defect = (box.prediction or {}).get('defect_review') or {}
-        if defect.get('status') == 'absent':
-            return {'status':'ok','agent_version':AGENT_VERSION,'engine':self.engine,'model':self.model,
-                    'level':None,'filed_level':order.get('level'),'raised':False,'level_span':None,
-                    'immediate':False,'reason':'明确无缺陷，优先级不适用','evidence':[], 'notes':[],
+        if defect.get('status', order.get('defect_status')) == 'absent':
+            conflict = absence_conflict(order, box.prediction or {})
+            return {'status':'incomplete' if conflict else 'ok','agent_version':AGENT_VERSION,
+                    'engine':self.engine,'model':self.model,'requires_human':conflict,
+                    'level':None,'filed_level':order.get('level'),'raised':False,
+                    'level_span':next(iter(risk_terms(order)), None),'immediate':False,
+                    'reason':'无缺陷标记与风险线索冲突，请值班核实' if conflict else '明确无缺陷，优先级不适用',
+                    'evidence':[], 'notes':[],
                     'steps':[],'tool_calls':0,'usage':{},'duration_ms':0,'error':None}
         trace = Trace("紧急程度", BUDGET)
         agent, error = None, None

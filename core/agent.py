@@ -12,11 +12,11 @@
 from __future__ import annotations
 
 import json
-import re
 import time
 from dataclasses import asdict
 from typing import Callable, Optional
 
+from ecosystem.evidencecheck.scripts.verify import missing_numbers
 from core.inference_types import UserProfile
 from core.matching import MatchingEngine
 from core.knowledge import lookup
@@ -244,44 +244,12 @@ def _clip(v, lo=0.0, hi=1.0):
         return None
 
 
-_NUM = re.compile(r"\d+(?:\.\d+)?")
-
-
-def _number_forms(token: str) -> set[str]:
-    """0.65 → {'0.65', '0.650', ...}; 1.0 → {'1.0', '1'}; 3 → {'3', '3.0'}."""
-    forms = {token}
-    try:
-        v = float(token)
-    except ValueError:
-        return forms
-    forms |= {repr(v), f"{v:g}", str(int(v)) if v.is_integer() else f"{v:.4f}".rstrip("0")}
-    if v.is_integer():
-        forms.add(f"{int(v)}.0")
-    return forms
-
-
 SYSTEM_CONSTANTS = {"0.4", "0.5", "0.6", "0.75"}  # 灰区边界、推送阈值、紧急保底：模型常引用，不是数据
 
 
 def unverified_numbers(fact: str, tool_output: str) -> list[str]:
-    """Numbers in an evidence fact that cannot be found in the investigation's tool outputs.
-
-    A number counts as found if it appears verbatim, or if some number in the output
-    rounds to it at the same precision (0.5276 → "0.53"). System constants are skipped.
-    """
-    values = None
-    missing = []
-    for tok in _NUM.findall(fact):
-        if tok in SYSTEM_CONSTANTS or any(f in tool_output for f in _number_forms(tok)):
-            continue
-        if values is None:
-            values = [float(x) for x in _NUM.findall(tool_output)]
-        decimals = len(tok.split(".")[1]) if "." in tok else 0
-        target = float(tok)
-        if any(round(v, decimals) == target for v in values):
-            continue
-        missing.append(tok)
-    return missing
+    """Check numeric evidence with the local dispatch policy thresholds."""
+    return missing_numbers(fact, tool_output, allowed=SYSTEM_CONSTANTS)
 
 
 def validate_conclusion(args: dict, used_tools: set[str], model_score: float,
@@ -290,14 +258,17 @@ def validate_conclusion(args: dict, used_tools: set[str], model_score: float,
     score = _clip(args.get("suggested_score")) if args.get("suggested_score") is not None else None
     conf = args.get("confidence") if args.get("confidence") in ("low", "medium", "high") else "low"
     evidence, dropped = [], []
-    for e in args.get("evidence") or []:
-        if isinstance(e, dict) and e.get("tool") in used_tools and str(e.get("fact", "")).strip():
-            item = {"tool": e["tool"], "fact": str(e["fact"])[:200]}
-            # 数字可以来自本次调查的任何一个工具（模型常在结论里交叉引用不同工具的结果）
-            missing = unverified_numbers(item["fact"], "\n".join((tool_outputs or {}).values())) \
-                if tool_outputs is not None else []
+    # Cross-tool facts are permitted only within this investigation.
+    outputs = "\n".join(v for k, v in (tool_outputs or {}).items() if k in used_tools)
+    items = args.get("evidence")
+    for e in items if isinstance(items, list) else []:
+        if (isinstance(e, dict) and isinstance(e.get("tool"), str) and e["tool"] in used_tools
+                and isinstance(e.get("fact"), str) and e["fact"].strip()):
+            fact = e["fact"].strip()
+            item = {"tool": e["tool"], "fact": fact[:200]}
+            missing = unverified_numbers(fact, outputs) if tool_outputs is not None else []
             if missing:
-                item["unverified"] = missing  # 数字在该工具的返回结果中找不到，提醒审核人核对
+                item["unverified"] = missing
             evidence.append(item)
         else:
             dropped.append({"item": e, "why": "证据引用了本次未调用的工具或内容为空"})
