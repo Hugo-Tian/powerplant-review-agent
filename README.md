@@ -34,7 +34,7 @@
               Thought → Action（9 个只读工具，LocalFunction 注册）→ Observation，最多 8 次工具调用
               或多智能体团队（openJiuwen HandoffTeam）：理解 → 调查 → 复核（可退回一次），附漏推 / 多推提示
               └► submit_conclusion ─► 结论护栏：证据须来自本次调用的工具、数字须可在返回中找到、矛盾即降级
-       ─► ⑥ 人工确认 / 修改 ─► 反馈学习（权重拟合、画像建议、词典扩充），人工批准后生效
+       ─► ⑥ 人工确认 / 修改 ─► 反馈学习（有效反馈自动校准岗位权重，画像建议和新词由人工审核）
 存储：SQLite（工单、推送历史、反馈、行为、画像、智能体调查记录）  界面：Vue 3 工作台
 知识：推送规程（core/policy.py）、设备—部件知识库（70 个部件、180 个叫法）
 ```
@@ -60,7 +60,7 @@
 - **相似历史工单**：本地按“文本字符 n-gram TF-IDF × 0.7 + 标签重合度 × 0.3”检索相似工单，不调用外部接口；详情里列出相似工单及它们当时被人工确认还是修改、修改理由是什么。
 - **AI 推送解读**：在详情面板点击“生成 AI 解读”，大模型根据评分明细、用户画像和相似工单写一段说明。它不改变分数，引用的相似工单必须是真实存在的，结果缓存。
 - **重点审核分流**：分数落在 0.4–0.6 灰区、大模型上调了等级、大模型识别出规则没覆盖的设备、大模型调用失败、本人曾修改过相似工单且修正分与本条分数相差超过 0.15、未识别出设备、设备类型字段在原文中没有出现、设备词只出现在地点描述中（如汽机房、主变区域），满足任一条件的推送会标为“需重点审核”并写明原因，其余可以快速过一遍。
-- **反馈学习（学习与评估页）**：用人工审核结果计算模型与人工的一致程度；反推一组更贴近人工判断的四维权重；把反复出现的人工修改转成画像调整建议（附依据，启用大模型时附 AI 复盘）；审核大模型发现的新词并加入词典。所有调整都只是建议，审核人批准后才生效，权重修改留有历史记录。
+- **反馈学习（学习与评估页）**：用人工审核结果计算模型与人工的一致程度；反推一组更贴近人工判断的四维权重；把反复出现的人工修改转成画像调整建议（附依据，启用大模型时附 AI 复盘）；审核大模型发现的新词并加入词典。保存有效反馈会自动校准岗位权重并留存修改记录。紧急推送、无缺陷记录和由岗位规程直接定分的样本等不参与校准。单独请求权重拟合只会生成建议，画像建议和新词仍需人工审核。
 - **审核助手 Agent（openJiuwen ReActAgent）**：对“需重点审核”的推送，大模型自主决定调查步骤，从 9 个只读工具中选用：工单、评分构成、用户画像、相似工单及人工结论、同机组工单、本人审核历史、假设试算、推送规程、设备—部件知识库。最多 8 步，最后给出“建议推送 / 不推送 / 需人工判断”、建议分和证据。每条证据必须来自本次实际调用过的工具，证据里的数字必须能在本次调查的工具返回中找到（允许四舍五入），否则标为“未核实”；没有有效证据或结论自相矛盾时降级为“需人工判断”。完整调查过程留档，Agent 不修改任何分数，“按建议审核”只是预填表单，仍需人工保存。
 - **这条工单推给谁**。一个 openJiuwen 审核智能体读取工单及原文依据、全部在册岗位的职责与当前匹配结果，复核紧急程度，逐个岗位给出本机组和其他机组的接收建议。程序将建议展开到个人，标出可能漏推、多推和需人工判断的人员。疑似紧急交值班人员确认。工作台保留工具调用记录和待补问的问题。
 - **值班台**。值班人员可批量审核重点工单，核对疑似紧急的原文依据和确认后涉及的人员，查看最近的漏推、多推及紧急快速通道记录。
@@ -80,28 +80,30 @@
 
 ## 部署与快速上手（Windows）
 
-依赖清单见 `requirements-openjiuwen.txt`（openJiuwen 引擎）、`requirements-demo.txt`（内置引擎）、`frontend-vue/package.json`，许可证见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。需要 Python 3.12（openjiuwen 支持 3.11–3.13）和 Node.js 20.19+。
+**首次运行请双击 `launch_demo.bat`。** 需要 Python 3.11–3.13 和 Node.js 20.19+（含 npm）。实测 Python 3.13.7、Node.js 24.14.1。启动脚本优先通过 `py` 选择 3.13、3.12 或 3.11，亦可使用 PATH 中的兼容 Python。
 
-1. **安装后端**：双击 `setup_openjiuwen.bat`，它用 `py -3.12` 创建 `.jiuwen-venv` 并安装 openjiuwen 与其他依赖，最后自检。（只有 Python 3.14 时可改用 `setup_venv.bat`，审核助手会使用内置引擎。）
-2. **构建前端**：`cd frontend-vue && npm ci && npm run build`。
-3. **配置大模型**：复制 `llm.env.example.bat` 为 `llm.env.bat`，取消 DeepSeek 一段的注释并填入自己的 Key。`llm.env.bat` 已被 git 忽略，不要分享。不配置也能运行，此时只用规则 + TF-IDF，审核助手不可用。
-4. **启动**：双击 `start_demo.bat`，窗口会显示所用引擎；浏览器打开 http://127.0.0.1:8000，Swagger 在 `/docs`。
+1. 若要演示智能体，请将 `llm.env.example.bat` 复制为 `llm.env.bat`，只取消一个服务商的配置注释并填入自己的密钥。保留本地副本，勿上传。没有模型配置时可体验规则评分和人工反馈。
+2. 运行 `launch_demo.bat`。首次执行需要联网，脚本会创建 `.jiuwen-venv`，安装并检查依赖，执行 `npm ci` 和 `npm run build`，验证 openJiuwen 导入。后续启动会复用环境和前端产物。依赖清单或前端输入变化时会重新准备对应部分。
+3. 启动后会打开 [工作台](http://127.0.0.1:8000/)，[API 文档](http://127.0.0.1:8000/docs)可查看接口。按 Ctrl+C 停止。随后可按下方“三分钟演示”核对工作流。使用外部模型时请只输入模拟资料。
 
-手动启动：
+在项目根目录用 PowerShell 执行以下命令可做安装自检，或在指定端口手动打开页面。
 
 ```powershell
-py -3.12 -m venv .jiuwen-venv
-.\.jiuwen-venv\Scripts\python.exe -m pip install -r requirements-openjiuwen.txt
-.\.jiuwen-venv\Scripts\python.exe -m uvicorn demo_api:app --host 127.0.0.1 --port 8000
+.\launch_demo.bat --check
+.\launch_demo.bat --port 8001 --no-browser
 ```
+
+自检会准备后端和页面，检查引擎导入和模型配置状态，不启动服务、不请求模型。实际推理需通过新工单和工具记录核对。若环境损坏，关闭应用后将原 `.jiuwen-venv` 改名备份，再运行自检。请勿删除 `data` 目录。若首次安装因 Windows 路径长度限制失败，请将仓库放在较短的目录下。
+
+如需分步部署，可双击 `setup_openjiuwen.bat` 仅准备后端，在 `frontend-vue` 中依次执行 `npm.cmd ci`、`npm.cmd run build`，回到根目录运行 `.\start_demo.bat`。仅使用内置引擎的独立环境见 `setup_venv.bat` 和 `requirements-demo.txt`。依赖见 `requirements-openjiuwen.txt`、`frontend-vue/package.json`，许可证见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 
 SQLite 自动创建于 `data/demo.sqlite3`，重启保留；`DEMO_DB_PATH` 可指定其他数据库文件。开发前端时保持后端运行，在 `frontend-vue` 执行 `npm run dev`（http://127.0.0.1:5173，代理到后端，可用 `DEMO_API_TARGET` 修改）。
 
 ## 接入大模型（可选）
 
-按上面第 3 步配置 `llm.env.bat` 后重启 `start_demo.bat` 即可（模型 `deepseek-flash`，已关闭思考模式；`deepseek-chat` 已于 2026-07-24 下线）。换其他服务商可参考 `llm.env.example.bat`。支持任何 OpenAI 兼容接口（DeepSeek、通义千问、本地 Ollama 等）和 Anthropic Claude。启动后左下角显示“大模型：模型名”即为启用。
+配置 `llm.env.bat` 后重启 `launch_demo.bat` 即可（模型 `deepseek-flash`，已关闭思考模式；`deepseek-chat` 已于 2026-07-24 下线）。换其他服务商可参考 `llm.env.example.bat`。支持任何 OpenAI 兼容接口（DeepSeek、通义千问、本地 Ollama 等）和 Anthropic Claude。启动后左下角显示“大模型：模型名”即为启用。
 
-- 每条工单只调用一次，结果按“提示词版本 + 模型 + 工单原文 + 等级”缓存；更换模型或修改工单内容才会重新调用。
+- 工单理解结果按“提示词版本 + 模型 + 工单原文 + 等级”缓存；更换模型或修改工单内容会重新调用。单独发起审核或调查还会产生额外的模型请求。
 - 导入 320 条模拟工单时会产生 320 次调用（4 条并发），请留意费用；本地 Ollama 不产生费用。
 - `GET /llm/status` 查看是否启用，`GET /terms/candidates` 查看大模型发现的词表外新词。
 
