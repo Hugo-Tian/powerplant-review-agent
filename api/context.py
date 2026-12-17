@@ -7,7 +7,7 @@ from fastapi import FastAPI, HTTPException
 
 from api.schemas import BEHAVIOR_WINDOW_DAYS, PROFILE_TTL, SIMILAR_GAP, Prediction, Weights
 from core.inference import UserProfile, WorkOrder
-from core.dispatch_risk import absence_conflict
+from core.dispatch_risk import absence_conflict, duty_evidence
 from core.profile_builder import build_profile
 from core.similar import SimilarityIndex, order_text
 
@@ -183,7 +183,7 @@ class AppContext:
             triage = result.get("triage") or {}
             if absence_conflict(orders[event_id], result):
                 offline.add(event_id)
-            elif triage.get("needs_dispatch_review", triage.get("needs_review")):
+            elif duty_evidence(orders[event_id]) or triage.get("needs_dispatch_review", triage.get("needs_review")):
                 flagged.add(event_id)
         first = [e for e in orders if e in offline]
         return first, first + [e for e in orders if e in flagged and e not in offline]

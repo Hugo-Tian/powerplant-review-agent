@@ -48,12 +48,12 @@ from core.agent_dispatch import (
 )
 from core.agent_openjiuwen import _run_coro, available, import_error
 from core.agent_urgency import UrgencyToolbox, validate_urgency
-from core.dispatch_risk import absence_conflict, emergency_signal, risk_terms
+from core.dispatch_risk import absence_conflict, duty_evidence, emergency_signal, risk_terms
 from core.knowledge import ambiguous_mentions
 from core.policy import ROLE_RULES
 from core.priority import normalize_priority
 
-AGENT_VERSION = "dispatch-multi-v4-openjiuwen"
+AGENT_VERSION = "dispatch-multi-v5-openjiuwen"
 MODES = ("multi_tiered", "multi_full", "primary_verified")
 SPECIALIST_BUDGET = 4
 VETO_BUDGET = 4
@@ -520,7 +520,10 @@ class MultiAgentDispatchOrchestrator:
                              and base != "紧急")
         failed = [s for s in (p.get("analysis") or {}).get("states") or [] if s.get("severity") == "failed"]
         raised = veto_emergency or veto_brief["veto_to_duty"] or primary_emergency
-        pending = base != "紧急" and bool(raised or primary_signal.get("flag") or local_emergency or failed or filed == "紧急")
+        evidence = duty_evidence(order)
+        pending = base != "紧急" and bool(
+            evidence or raised or primary_signal.get("flag") or local_emergency or failed or filed == "紧急"
+        )
         initial = _decisions(role_out)
         before = aggregate(order, users, role_out, base)
         own_gaps = [u for u in before["people"] if u["relation"] == "own_unit" and u["decision"] != "must"]
@@ -582,7 +585,8 @@ class MultiAgentDispatchOrchestrator:
         would_notify = [u["user_id"] for u in dispatch["people"] if u["relation"] == "own_unit"] if pending else []
         pending_roles = {person["role"] for person in dispatch["people"] if person.get("pending_emergency")}
         suspected = {"flag": pending, "status": "pending" if pending else None, "by_urgency_agent": raised,
-                     "by_roles": [], "by_states": failed, "would_notify": would_notify}
+                     "by_roles": [], "by_states": failed, "would_notify": would_notify,
+                     "duty_evidence": evidence if pending else None}
         if local_emergency:
             suspected["local_priority_suggestion"] = {"suggested_priority": "紧急", "evidence": quote}
         errors = [tr.error for tr in traces if tr.error]

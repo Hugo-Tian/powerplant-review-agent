@@ -10,13 +10,14 @@ test('offline duty desk can review no-defect records with risk conflicts', async
 })
 
 test('duty decision is tied to the displayed review even after a rerun', async ({ page }) => {
-  const alert = { event_id: 'duty-1', run_id: 'alert-7', title: '待确认复核', would_notify: [], by_roles: [] }
+  const alert = { event_id: 'duty-1', run_id: 'alert-7', title: '待确认复核', duty_evidence: '双通道均故障，切至手动方式', would_notify: [], by_roles: [] }
   await page.route('**/api/dispatch/overview', route => route.fulfill({
     json: { suspected: [alert], findings: [], decided: [], fast_path: [], todo: 0 }
   }))
   await page.route('**/api/orders/duty-1/emergency-confirm', route => route.fulfill({ json: {} }))
   await page.goto('/')
   await page.getByRole('button', { name: '值班台' }).click()
+  await expect(page.getByText(/双通道均故障，切至手动方式/)).toBeVisible()
   const sent = page.waitForRequest('**/api/orders/duty-1/emergency-confirm')
   await page.getByRole('button', { name: '确认为紧急' }).click()
   expect((await sent).postDataJSON().run_id).toBe('alert-7')

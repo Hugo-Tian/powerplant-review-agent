@@ -14,13 +14,13 @@ from typing import Callable, Optional
 from core import usage as token_usage
 from core.agent import RESULT_CHARS, TOOL_LABELS, TOOLS, unverified_numbers
 from core.agent_openjiuwen import _api_base, _jw_provider, _run_coro, available, import_error
-from core.dispatch_risk import absence_conflict, risk_terms
+from core.dispatch_risk import absence_conflict, duty_evidence, risk_terms
 from core.knowledge import LOCATION_SUFFIXES, lookup, rule_synonyms
 from core.policy import NAMES, ROLE_RULES, policy_view
 
 from core.priority import PRIORITIES, normalize_priority
 
-AGENT_VERSION = "dispatch-order-v6-openjiuwen"
+AGENT_VERSION = "dispatch-order-v7-openjiuwen"
 INITIAL_READS = ("get_order", "get_push_policy", "role_members")
 ORDER_BUDGET = 8
 MAX_ITERATIONS = 12
@@ -557,7 +557,7 @@ class OrderReviewAgent:
         if absence_conflict(order, p):
             terms = risk_terms(order)
             reason = "无缺陷标记与风险线索冲突，请核对缺陷状态和紧急程度"
-            suspected.update(flag=True, status="pending", risk_terms=terms,
+            suspected.update(flag=True, status="pending", risk_terms=terms, duty_evidence=duty_evidence(order),
                              by_states=[s for s in (p.get("analysis") or {}).get("states") or []
                                         if s.get("severity") == "failed"],
                              would_notify=[u["user_id"] for u in users
@@ -622,7 +622,9 @@ class OrderReviewAgent:
         role_out = reviewed_roles(submission.get("roles"), roles, trace, order, devices, base, hold=hold)
         failed = [s for s in (p.get("analysis") or {}).get("states") or [] if s.get("severity") == "failed"]
         raised_to_emergency = risk_ok and risk["level"] == "紧急"
-        if base != "紧急" and (local_emergency or raised_to_emergency or failed or filed == "紧急"):
+        evidence = duty_evidence(order)
+        if base != "紧急" and (evidence or local_emergency or raised_to_emergency or failed or filed == "紧急"):
+            suspected["duty_evidence"] = evidence
             suspected.update(flag=True, status="pending", by_urgency_agent=raised_to_emergency,
                              by_states=failed, would_notify=[u["user_id"] for u in users
                                                             if relation(order, u["responsible_units"]) == "own_unit"])

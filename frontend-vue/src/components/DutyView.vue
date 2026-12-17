@@ -95,7 +95,8 @@ onMounted(refresh)
           <li>等级复核 <b>{{ s.review_level || s.level }}</b></li>
           <li>紧急程度智能体 <b class="hot">{{ s.urgency_level || '—' }}</b></li>
         </ul>
-        <p v-if="s.urgency_span">原文依据：“{{ s.urgency_span }}”</p>
+        <p v-if="s.duty_evidence">原文中有多项风险同时出现，请核实“{{ s.duty_evidence }}”。</p>
+        <p v-if="s.urgency_span && s.urgency_span !== s.duty_evidence">原文依据：“{{ s.urgency_span }}”</p>
         <p v-if="s.urgency_reason" class="fine">{{ s.urgency_reason }}</p>
         <p v-if="s.local_priority_suggestion">本地判级建议紧急，原文依据：“{{ s.local_priority_suggestion.evidence }}”</p>
         <p v-for="r in s.by_roles" :key="r.span" class="fine">岗位代理上报：{{ r.level }}，原文“{{ r.span }}”</p>

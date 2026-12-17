@@ -23,6 +23,64 @@ CASE = dict(ORDER, title="汽轮机着火", defect_status="absent", level=None)
 
 
 class SharedGateTests(unittest.TestCase):
+    def test_current_compound_evidence_reaches_duty_even_when_model_disagrees(self):
+        cases = [
+            ("多个火检信号失去，已投油助燃，燃烧仍不稳定", "absent"),
+            ("两个通道相继报故障，已切至手动方式运行，无功调节失去自动跟踪", "present"),
+        ]
+        for text, status in cases:
+            order = dict(ORDER, title="设备记录", content=text, defect_status=status,
+                         level=None if status == "absent" else "普通")
+            prediction = dict(PRED, effective_level="高")
+            evidence = [{"tool": "get_order", "fact": text}]
+            risk = {"level": "高", "evidence": evidence, "veto_to_duty": False}
+
+            def respond(kind, role, trace, query):
+                if kind == "veto":
+                    trace.decision = risk
+                elif kind == "primary":
+                    trace.decision = {"roles": [], "urgency": risk}
+
+            for mode in ("single", "primary_verified", "multi_full", "multi_tiered"):
+                with self.subTest(mode=mode, text=text):
+                    if mode == "single":
+                        run = review([], order=order, prediction=prediction, risk={})
+                    else:
+                        run, _ = _run_scripted(_scripted_agent(mode), order, prediction, USERS, respond)
+                    sus = run["suspected_emergency"]
+                    self.assertEqual(sus["status"], "pending")
+                    self.assertTrue(run["requires_human"])
+                    self.assertFalse(run["fast_path"]["triggered"])
+                    self.assertNotEqual(run["level"], "紧急")
+                    self.assertFalse(sus["by_urgency_agent"])
+                    self.assertTrue(sus["duty_evidence"])
+                    self.assertIn(sus["duty_evidence"], text)
+
+    def test_advisory_terms_negation_and_recovery_do_not_force_duty(self):
+        for text in (
+            "起火应急预案修订，补充疏散路线图。",
+            "双通道均故障，曾切至手动方式，现已恢复自动",
+            "两个通道相继报故障，已切至手动方式运行，现已恢复正常",
+            "若双通道均故障，切至手动方式",
+            "两个通道相继报故障，未切至手动，自动跟踪正常",
+            "双通道均故障。其他设备已切至手动",
+            "双通道均故障，计划切至手动",
+            "单个火检信号失去，燃烧仍不稳",
+            "多个火检信号失去，已投油助燃，燃烧已稳定",
+            "未发生多个火检信号失去，燃烧仍不稳定",
+            "演练情景：多个火检信号失去，燃烧仍不稳",
+            "多个火检信号失去，燃烧仍不稳定，现已恢复正常",
+        ):
+            with self.subTest(text=text):
+                run = review([], order=dict(ORDER, content=text), prediction=PRED, risk={})
+                self.assertFalse(run["suspected_emergency"]["flag"])
+
+    def test_existing_emergency_does_not_open_a_second_duty_task(self):
+        run = review([], order=dict(ORDER, content="双通道均故障，切至手动方式"),
+                     prediction=dict(PRED, effective_level="紧急"))
+        self.assertFalse(run["suspected_emergency"]["flag"])
+        self.assertTrue(run["fast_path"]["triggered"])
+
     def test_redundancy_loss_needs_review_even_with_one_responsible_role(self):
         from core.dispatch_risk import risk_terms
         routine = dict(PRED, tags=[{"category": "device_type", "code": "TURBINE"}],
@@ -168,6 +226,17 @@ class DutyQueueTests(unittest.TestCase):
 
     def pending(self):
         return self.store.save_dispatch_run("o", review([TURBINE, BOILER], risk=URGENT))
+
+    def test_duty_card_keeps_compound_quote_when_model_also_says_absent(self):
+        content = "双通道均故障，已切至手动方式"
+        order = dict(CASE, event_id="review-source", title="设备记录", content=content)
+        self.client.post("/predict", json={"order": order, "user_id": "t"}).raise_for_status()
+        result = self.client.post("/orders/review-source/dispatch-review", json={}).raise_for_status().json()
+        self.assertFalse(result["fast_path"]["triggered"])
+        card, = self.client.get("/dispatch/overview").json()["suspected"]
+        self.assertEqual(card["run_id"], result["run_id"])
+        self.assertEqual(card["duty_evidence"], "双通道均故障，已切至手动")
+        self.assertIn(card["duty_evidence"], content)
 
     def test_conflict_stays_visible_even_without_a_model(self):
         self.assertEqual(self.client.get("/dispatch/overview").json()["todo"], 1)

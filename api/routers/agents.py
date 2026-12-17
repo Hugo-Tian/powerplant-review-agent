@@ -310,6 +310,7 @@ def build_router(ctx: AppContext) -> APIRouter:
                         "urgency_reason": urg.get("reason"),
                         "by_roles": sus.get("by_roles") or [],
                         "by_states": sus.get("by_states") or [],
+                        "duty_evidence": sus.get("duty_evidence"),
                         "local_priority_suggestion": sus.get("local_priority_suggestion"),
                         "would_notify": [person(u) for u in sus.get("would_notify") or []],
                     }

@@ -555,6 +555,7 @@ onMounted(() => {
                   <p v-if="selectedReview.urgency?.level_span" class="fine">原文“{{ selectedReview.urgency.level_span }}”</p>
                   <div v-if="selectedReview.suspected_emergency?.status === 'pending'" class="message warning">
                     <p>疑似紧急，待值班人员确认。确认后有 {{ selectedReview.suspected_emergency.would_notify.length }} 名本机组人员列为必须推送。</p>
+                    <p v-if="selectedReview.suspected_emergency.duty_evidence">原文中有多项风险同时出现，请值班人员核实“{{ selectedReview.suspected_emergency.duty_evidence }}”。</p>
                     <p v-if="selectedReview.suspected_emergency.local_priority_suggestion">本地判级建议紧急，原文依据：“{{ selectedReview.suspected_emergency.local_priority_suggestion.evidence }}”。下方岗位判断对应当前生效等级。</p>
                     <button @click="decideEmergency(selected, true)" :disabled="busy">确认为紧急</button>
                     <button @click="decideEmergency(selected, false)" :disabled="busy">不是紧急</button>
