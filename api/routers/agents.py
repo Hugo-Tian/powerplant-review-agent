@@ -281,9 +281,11 @@ def build_router(ctx: AppContext) -> APIRouter:
                 summary="查询待确认风险、紧急快速通道、漏推或多推发现和待审核工单数")
     def dispatch_overview():
         orders = {o["event_id"]: o for o in ctx.store.all_orders()}
-        names = {u["user_id"]: u.get("name") or u["user_id"] for u in ctx.store.list_users()}
-        roles = {u["user_id"]: u["role"] for u in ctx.store.list_users()}
-        person = lambda uid: {"user_id": uid, "name": names.get(uid, uid), "role": roles.get(uid)}  # noqa: E731
+        user_list = ctx.store.list_users()
+        names = {u["user_id"]: u.get("name") or u["user_id"] for u in user_list}
+        roles = {u["user_id"]: u["role"] for u in user_list}
+        units_map = {u["user_id"]: u.get("responsible_units") or [] for u in user_list}
+        person = lambda uid: {"user_id": uid, "name": names.get(uid, uid), "role": roles.get(uid), "responsible_units": units_map.get(uid, [])}  # noqa: E731
         head = lambda run: {  # noqa: E731
             "event_id": run["event_id"],
             "title": orders.get(run["event_id"], {}).get("title", run["event_id"]),
@@ -296,9 +298,41 @@ def build_router(ctx: AppContext) -> APIRouter:
         active_ids = {run["event_id"] for run in active}
         runs = ctx.store.latest_dispatch_runs()
         suspected, decided, fast, findings = [], [], [], []
+        order_dispatches = {}
         for run in active + [r for r in runs if r["event_id"] not in active_ids
                              and (r.get("suspected_emergency") or {}).get("status") != "pending"]:
             sus, urg = run.get("suspected_emergency") or {}, run.get("urgency") or {}
+            eid = run["event_id"]
+            if eid not in order_dispatches:
+                orch = run.get("orchestration") or {}
+                people_rows = run.get("people") or []
+                order_dispatches[eid] = {
+                    "run_id": run.get("run_id"),
+                    "mode": orch.get("mode") or ("single" if run.get("engine") == "openjiuwen_order" else run.get("engine")),
+                    "lane": orch.get("lane"),
+                    "level": run.get("level"),
+                    "filed_level": run.get("filed_level"),
+                    "urgency_level": urg.get("level"),
+                    "push_count": run.get("push_count", 0),
+                    "needs_human_count": len(run.get("needs_human") or []),
+                    "pending_emergency": sus.get("status") == "pending",
+                    "emergency_status": sus.get("status"),
+                    "critic_triggered": bool(orch.get("critic_triggered")),
+                    "recipients": [
+                        {
+                            "user_id": p["user_id"],
+                            "name": p.get("name") or names.get(p["user_id"], p["user_id"]),
+                            "role": p.get("role") or roles.get(p["user_id"]),
+                            "responsible_units": units_map.get(p["user_id"], []),
+                            "decision": p.get("decision"),
+                            "decision_label": p.get("decision_label"),
+                            "should_push": bool(p.get("push") or p.get("should_push") or p.get("decision") in ("must", "reference")),
+                            "pending_emergency": bool(p.get("pending_emergency")),
+                            "by_policy": bool(p.get("by_policy")),
+                        }
+                        for p in people_rows
+                    ],
+                }
             if sus.get("status") == "pending":
                 suspected.append(
                     head(run)
@@ -341,6 +375,7 @@ def build_router(ctx: AppContext) -> APIRouter:
             "decided": decided[:20],
             "fast_path": fast[:20],
             "findings": findings[:30],
+            "order_dispatches": order_dispatches,
             "todo": len(todo),
             "offline_todo": len(offline),
             "dispatched": len(runs),

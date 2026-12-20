@@ -29,8 +29,9 @@ const post = (path, body, extra = {}) => request(path, { method: 'POST', body: J
 export async function fetchOrders(userId) {
   const items = []
   let total = 0
+  const userQuery = userId ? `user_id=${encodeURIComponent(userId)}&` : ''
   do {
-    const page = await request(`/orders?user_id=${encodeURIComponent(userId)}&offset=${items.length}&limit=200`)
+    const page = await request(`/orders?${userQuery}offset=${items.length}&limit=200`)
     items.push(...page.items)
     total = page.total
     if (!page.items.length) break
@@ -41,9 +42,17 @@ export async function fetchOrders(userId) {
 export const predict = body => post('/predict', body)
 export const submitFeedback = (id, body) => post(`/predictions/${encodeURIComponent(id)}/feedback`, body)
 export const registerUser = profile => post('/users', {
-  user_id: profile.user_id, role: profile.role, responsible_units: profile.responsible_units,
+  user_id: profile.user_id, name: profile.name || '', role: profile.role, responsible_units: profile.responsible_units,
   device_interests: profile.device_interests, mfr_interests: profile.mfr_interests,
   fault_interests: profile.fault_interests, keyword_interests: profile.keyword_interests,
+})
+export const updateUser = profile => request(`/users/${encodeURIComponent(profile.user_id)}`, {
+  method: 'PUT',
+  body: JSON.stringify({
+    name: profile.name || '', role: profile.role, responsible_units: profile.responsible_units,
+    device_interests: profile.device_interests, mfr_interests: profile.mfr_interests,
+    fault_interests: profile.fault_interests, keyword_interests: profile.keyword_interests,
+  }),
 })
 export const fetchProfile = userId => request(`/users/${encodeURIComponent(userId)}/profile`)
 export const recordBehavior = body => post('/behaviors', body)

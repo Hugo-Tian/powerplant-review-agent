@@ -2,17 +2,17 @@ import { test, expect } from '@playwright/test'
 
 test('offline duty desk can review no-defect records with risk conflicts', async ({ page }) => {
   await page.route('**/api/dispatch/overview', route => route.fulfill({
-    json: { suspected: [], findings: [], decided: [], fast_path: [], todo: 3, offline_todo: 1 }
+    json: { suspected: [], findings: [], decided: [], fast_path: [], order_dispatches: {}, todo: 3, offline_todo: 1 }
   }))
   await page.goto('/')
-  await page.getByRole('button', { name: '值班台' }).click()
+  await page.getByRole('button', { name: '值班台', exact: true }).click()
   await expect(page.getByRole('button', { name: '批量审核工单' })).toBeEnabled()
 })
 
 test('duty decision is tied to the displayed review even after a rerun', async ({ page }) => {
   const alert = { event_id: 'duty-1', run_id: 'alert-7', title: '待确认复核', duty_evidence: '双通道均故障，切至手动方式', would_notify: [], by_roles: [] }
   await page.route('**/api/dispatch/overview', route => route.fulfill({
-    json: { suspected: [alert], findings: [], decided: [], fast_path: [], todo: 0 }
+    json: { suspected: [alert], findings: [], decided: [], fast_path: [], order_dispatches: {}, todo: 0 }
   }))
   await page.route('**/api/orders/duty-1/emergency-confirm', route => route.fulfill({ json: {} }))
   await page.goto('/')
@@ -27,18 +27,17 @@ test('duty desk opens with empty states when nothing has been investigated', asy
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
   await page.goto('/')
-  await page.getByRole('button', { name: '值班台' }).click()
+  await page.getByRole('button', { name: '值班台', exact: true }).click()
   await expect(page.getByRole('heading', { name: '值班台', level: 1 })).toBeVisible()
   await expect(page.getByRole('heading', { name: /待确认的疑似紧急/ })).toBeVisible()
   await expect(page.getByText('现在没有待确认的疑似紧急。')).toBeVisible()
   await expect(page.getByText('还没有发现漏推或多推。')).toBeVisible()
   await expect(page.getByText('还没有走过快速通道的工单。')).toBeVisible()
-  // 无模型时仍能查看工单审核信息。
   await expect(page.getByRole('button', { name: '批量审核工单' })).toBeDisabled()
   await expect(page.getByRole('heading', { name: '值班长报告' })).toBeVisible()
   await expect(page.getByRole('button', { name: '值班长分析' })).toBeDisabled()
-  await page.getByRole('button', { name: '推送工作台' }).click()
-  await expect(page.getByRole('heading', { name: '推送工作台', level: 1 })).toBeVisible()
+  await page.getByRole('button', { name: '值班调度台' }).click()
+  await expect(page.getByRole('heading', { name: '值班调度台', level: 1 })).toBeVisible()
   expect(errors).toEqual([])
 })
 
@@ -63,6 +62,8 @@ test('order review displays one tool trace, open questions and the affected role
   await expect(panel.getByText(run.questions[0])).toBeVisible()
   await panel.locator('summary').filter({ hasText: '工具调用' }).click()
   await expect(panel.getByText(run.steps[0].summary)).toBeVisible()
+  // 展开评委实验对照区切换模式并重新审核
+  await panel.locator('summary').filter({ hasText: '模式对照与手动重审' }).click()
   await page.route('**/api/orders/single-review-ui/multi-agent-review', route => route.fulfill({
     json: { ...run, orchestration: { mode: 'primary_verified', critic_triggered: false } },
   }))
@@ -70,7 +71,7 @@ test('order review displays one tool trace, open questions and the affected role
   const sent = page.waitForRequest('**/api/orders/single-review-ui/multi-agent-review')
   await panel.getByRole('button', { name: '重新审核工单' }).click()
   expect((await sent).postDataJSON()).toEqual({ mode: 'primary_verified' })
-  await expect(panel.getByText('本次采用主审加独立校验')).toBeVisible()
+  await expect(panel.getByText('模式：主审加独立校验')).toBeVisible()
   const pending = { ...run, run_id: 'older', suspected_emergency: { status: 'pending', would_notify: ['t'] },
     people: [{ user_id: 't', role: '汽轮机专工', pending_emergency: true, relation: 'own_unit' }],
     roles: { 汽轮机专工: { result: { decisions: { own_unit: { decision: 'none' } } } } } }
