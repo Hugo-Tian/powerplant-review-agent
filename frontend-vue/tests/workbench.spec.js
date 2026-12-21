@@ -10,7 +10,8 @@ test('simulate import, review, correction, refresh, new prediction and network r
   await page.getByRole('button', { name: '专工收件箱' }).click()
   await page.getByRole('button', { name: '导入模拟工单（320 条）' }).click()
   await expect(page.getByRole('status')).toContainText('已为汽轮机专工导入并预测 320 条模拟工单', { timeout: 90000 })
-  await page.getByRole('button', { name: /全部记录/ }).click()
+  await page.getByRole('button', { name: /^全部记录（/ }).click()
+  await expect(page.getByRole('button', { name: '刷新列表' })).toBeEnabled()
   await page.getByRole('button', { name: '下一页' }).click()
   await expect(page.getByText(/第 2 \/ \d+ 页/)).toBeVisible()
   await page.getByRole('button', { name: '上一页' }).click()
@@ -32,7 +33,7 @@ test('simulate import, review, correction, refresh, new prediction and network r
 
   await page.reload()
   await page.getByRole('button', { name: '专工收件箱' }).click()
-  await page.getByRole('button', { name: /全部记录/ }).click()
+  await page.getByRole('button', { name: /^全部记录（/ }).click()
   await page.getByRole('searchbox', { name: '搜索工单' }).fill('SYNTH-00320')
   await expect(row.locator('.score')).toHaveText('0.1234')
   await row.locator('.order-title').click()
@@ -79,7 +80,7 @@ test('simulate import, review, correction, refresh, new prediction and network r
   await expect(page.getByRole('status')).toContainText(`已按最新画像重新评分 ${initialCatalog.total + 321} 条工单`, { timeout: 90000 })
 
   // 详情面板：相似工单与折叠区 AI 解读入口（未配置大模型时禁用）
-  await page.getByRole('button', { name: /全部记录/ }).click()
+  await page.getByRole('button', { name: /^全部记录（/ }).click()
   await page.getByRole('searchbox', { name: '搜索工单' }).fill('SYNTH-00319')
   await page.getByRole('row').filter({ hasText: 'SYNTH-00319' }).locator('.order-title').click()
   await expect(page.getByRole('heading', { name: '相似历史工单' })).toBeVisible()
@@ -100,7 +101,7 @@ test('simulate import, review, correction, refresh, new prediction and network r
   const electricOrders = page.waitForResponse(response => response.url().includes('/api/orders?user_id=synthetic-electric'))
   await page.getByRole('combobox', { name: '当前岗位' }).selectOption('synthetic-electric')
   await electricOrders
-  await page.getByRole('button', { name: /全部记录/ }).click()
+  await page.getByRole('button', { name: /^全部记录（/ }).click()
   await page.getByRole('searchbox', { name: '搜索工单' }).fill('SYNTH-00320')
   await expect(row).toHaveCount(0)
   expect(errors).toEqual([])

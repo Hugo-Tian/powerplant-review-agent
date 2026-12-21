@@ -202,7 +202,6 @@ const dispatchPageRows = computed(() => dispatchFiltered.value.slice((dispatchPa
 watch([dispatchSearch, dispatchFilter], () => { dispatchPage.value = 1 })
 
 // ── 专工收件箱派生数据 ──
-const selected = computed(() => rows.value.find(r => r.order.event_id === selectedId.value))
 const needsReview = r => r.effective_result.review_status === 'pending' && !!r.latest_prediction.triage?.needs_review
 const agentPending = computed(() => rows.value.filter(r => needsReview(r) && !r.agent_review).length)
 function myDispatchFor(eventId) {
@@ -211,8 +210,8 @@ function myDispatchFor(eventId) {
 }
 function isPushedToMe(row) {
   const my = myDispatchFor(row.order.event_id)
-  if (my) return my.should_push || my.pending_emergency
-  return row.effective_result.score >= 0.5 || row.effective_result.push_type === 'emergency'
+  // 初筛分和待值班核对均不代表已派发。
+  return Boolean(my?.should_push && !my.pending_emergency)
 }
 const mineCount = computed(() => rows.value.filter(isPushedToMe).length)
 const filtered = computed(() => {
@@ -228,6 +227,8 @@ const filtered = computed(() => {
 })
 const pageCount = computed(() => Math.max(1, Math.ceil(filtered.value.length / PAGE)))
 const pageRows = computed(() => filtered.value.slice((page.value - 1) * PAGE, page.value * PAGE))
+const selected = computed(() => pageRows.value.find(r => r.order.event_id === selectedId.value) ?? pageRows.value[0])
+watch(pageCount, count => { page.value = Math.min(page.value, count) })
 const pending = computed(() => rows.value.filter(r => r.effective_result.review_status === 'pending').length)
 const focusCount = computed(() => rows.value.filter(needsReview).length)
 const urgentPending = computed(() => rows.value.filter(r => r.effective_result.review_status === 'pending' && r.effective_result.push_type === 'emergency').length)
@@ -250,6 +251,11 @@ const percent = value => `${Math.round(value * 100)}%`
 const activeOrderRow = computed(() => (view.value === 'dispatch' ? dispatchSelected.value : selected.value))
 const latestReview = computed(() => activeOrderRow.value && dispatchRuns[activeOrderRow.value.order.event_id])
 const selectedReview = computed(() => latestReview.value?.pending_review ?? latestReview.value)
+const selectedReason = computed(() => {
+  const unit = selected.value?.order.unit_no
+  const relation = unit && profile.value.responsible_units.includes(unit) ? 'own_unit' : 'other_units'
+  return selectedReview.value?.roles?.[profile.value.role]?.result?.decisions?.[relation]?.reason
+})
 const canDispatch = computed(() => llm.value?.enabled || dispatchMode.value === 'multi_tiered'
   || (activeOrderRow.value?.latest_prediction?.defect_review?.status ?? activeOrderRow.value?.order.defect_status) === 'absent')
 
@@ -261,13 +267,22 @@ function scopeLabel(role, rel, row) {
   return row.reason ? `${label} ${row.reason}` : label
 }
 
+let overviewVersion = 0
 async function refreshOverview() {
-  try { dispatchOverview.value = await fetchDispatchOverview() } catch { /* ignore */ }
+  const version = ++overviewVersion
+  try {
+    const overview = await fetchDispatchOverview()
+    if (version === overviewVersion) dispatchOverview.value = overview
+  } catch (e) {
+    if (version === overviewVersion) error.value = '调度状态未能同步，请刷新列表。' + e.message
+  }
 }
 async function refreshProfile() {
   try { learned.value = await fetchProfile(userId.value) } catch { learned.value = null }
 }
 
+// 刷新时让服务端的整单结论取代旧详情，即使值班决定沿用了同一个运行编号。
+let detailVersion = 0
 async function load({ clearNotice = false } = {}) {
   loading.value = true
   error.value = ''
@@ -278,11 +293,14 @@ async function load({ clearNotice = false } = {}) {
       fetchOrders(null),
       fetchOrders(userId.value),
     ])
+    await Promise.all([refreshOverview(), refreshProfile()])
+    detailVersion++
+    for (const [id, run] of Object.entries(dispatchRuns)) {
+      if (run?.status !== 'loading') delete dispatchRuns[id]
+    }
     allOrders.value = globalItems
     rows.value = userItems
-    await Promise.all([refreshOverview(), refreshProfile()])
     if (!dispatchSelected.value) dispatchSelectedId.value = allOrders.value[0]?.order.event_id ?? null
-    if (!selected.value) selectedId.value = rows.value[0]?.order.event_id ?? null
     dispatchPage.value = Math.min(dispatchPage.value, dispatchPageCount.value)
     page.value = Math.min(page.value, pageCount.value)
   } catch (e) {
@@ -294,6 +312,7 @@ async function load({ clearNotice = false } = {}) {
 
 async function changeProfile() {
   rows.value = []
+  inboxScope.value = 'mine'
   selectedId.value = null
   page.value = 1
   await load({ clearNotice: true })
@@ -318,7 +337,18 @@ function selectInboxOrder(row) {
 
 function openSimilar(eventId) {
   const row = rows.value.find(r => r.order.event_id === eventId)
-  if (row) selectInboxOrder(row)
+  if (!row) return
+  if (!filtered.value.includes(row)) {
+    inboxScope.value = 'all'
+    status.value = 'all'
+    search.value = ''
+  }
+  nextTick(() => {
+    const index = filtered.value.indexOf(row)
+    if (index < 0) return
+    page.value = Math.floor(index / PAGE) + 1
+    selectInboxOrder(row)
+  })
 }
 
 watch(activeOrderRow, row => {
@@ -330,7 +360,12 @@ watch(activeOrderRow, row => {
   const eid = row?.order.event_id
   if (eid && !(eid in dispatchRuns)) {
     dispatchRuns[eid] = null
-    getDispatch(eid).then(r => { if (dispatchRuns[eid] === null) dispatchRuns[eid] = r }).catch(() => {})
+    const version = detailVersion
+    getDispatch(eid).then(r => {
+      if (version === detailVersion && dispatchRuns[eid] === null) dispatchRuns[eid] = r
+    }).catch(() => {
+      if (version === detailVersion && dispatchRuns[eid] === null) delete dispatchRuns[eid]
+    })
   }
 })
 
@@ -400,6 +435,7 @@ async function importSamples() {
     }
     await Promise.all(Array.from({ length: 4 }, worker))
     if (stop) throw stop
+    inboxScope.value = 'all'
     notice.value = missing.length ? `已为${profile.value.role}导入并预测 ${missing.length} 条模拟工单。` : '当前岗位的模拟工单已全部导入，无需重复导入。'
   } catch (e) {
     failure = `已完成 ${progress.value.done} 条，其余尚未导入。${e.message} 再次导入会跳过已有工单。`
@@ -856,11 +892,11 @@ onMounted(() => {
       <template v-else-if="view === 'inbox'">
         <section class="annunciator" aria-label="当前岗位工单概况">
           <div class="cell"><span>推给我的</span><strong>{{ mineCount }}</strong></div>
-          <div class="cell"><span>待人工确认</span><strong>{{ pending }}</strong></div>
+          <div class="cell"><span>全部记录待反馈</span><strong>{{ pending }}</strong></div>
           <button class="cell amber" :class="{ lit: focusCount }" @click="inboxScope = 'all'; status = 'focus'" :disabled="!focusCount">
             <span>需重点审核</span><strong>{{ focusCount }}</strong>
           </button>
-          <div class="cell red" :class="{ lit: urgentPending }"><span>紧急待确认</span><strong>{{ urgentPending }}</strong></div>
+          <div class="cell red" :class="{ lit: urgentPending }"><span>紧急记录待反馈</span><strong>{{ urgentPending }}</strong></div>
           <div class="cell green"><span>已确认或修改</span><strong>{{ reviewed }}</strong></div>
         </section>
 
@@ -915,7 +951,7 @@ onMounted(() => {
             <div v-else class="table-scroll"><table>
               <thead><tr><th>工单</th><th class="score-col">我的匹配分</th><th>调度 / 反馈</th><th><span class="sr-only">操作</span></th></tr></thead>
               <tbody>
-                <tr v-for="row in pageRows" :key="row.order.event_id" :class="[row.effective_result.push_type, { selected: selectedId === row.order.event_id }]">
+                <tr v-for="row in pageRows" :key="row.order.event_id" :class="[row.effective_result.push_type, { selected: selected === row }]">
                   <td class="order-cell">
                     <div class="order-meta">
                       <span class="level" :class="{ urgent: levelOf(row) === '紧急', raised: levelOf(row) !== row.order.level }">{{ levelOf(row) }}</span>
@@ -960,7 +996,7 @@ onMounted(() => {
               <section class="fp-score" :class="selected.effective_result.push_type">
                 <div class="fp-score-row">
                   <strong>{{ formatScore(selected.effective_result.score) }}</strong>
-                  <span>{{ types[selected.effective_result.push_type] }}<small>{{ selected.effective_result.source === 'human' ? `人工修正，模型原始分 ${formatScore(selected.latest_prediction.score)}` : '模型建议，置信度未校准' }}</small></span>
+                  <span>{{ selected.effective_result.source === 'human' ? '反馈结果' : '初筛建议' }} · {{ types[selected.effective_result.push_type] }}<small>{{ selected.effective_result.source === 'human' ? `人工修正，模型原始分 ${formatScore(selected.latest_prediction.score)}` : '模型建议，置信度未校准' }}</small></span>
                 </div>
                 <ScoreGauge size="panel" :score="selected.effective_result.score" :type="selected.effective_result.push_type" :original="selected.latest_prediction.score" />
                 <div class="inbox-cta">
@@ -971,9 +1007,7 @@ onMounted(() => {
 
               <section v-if="myDispatchFor(selected.order.event_id)" class="fp-block ai-review">
                 <h3>值班调度结论：对你 · {{ myDispatchFor(selected.order.event_id).pending_emergency ? '待值班确认紧急' : myDispatchFor(selected.order.event_id).decision_label }}</h3>
-                <p v-if="selectedReview?.roles?.[profile.role]?.result?.decisions?.own_unit?.reason">
-                  {{ selectedReview.roles[profile.role].result.decisions.own_unit.reason }}
-                </p>
+                <p v-if="selectedReason">{{ selectedReason }}</p>
               </section>
 
               <section v-if="selected.latest_prediction.triage?.needs_review" class="fp-block amber">
