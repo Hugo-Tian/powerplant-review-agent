@@ -1,6 +1,6 @@
 # 电厂工单推送审核智能体 · 生态使用与贡献说明
 
-智维工作室 · [项目复赛分支](https://github.com/Hugo-Tian/powerplant-review-agent/tree/competition/demo-20261215) · 2026 年 12 月 15 日
+智维工作室 · [项目复赛分支](https://github.com/Hugo-Tian/powerplant-review-agent/tree/competition/demo-20261215) · 2026 年 12 月 23 日
 
 ## 工单如何进入 openJiuwen
 
@@ -16,11 +16,11 @@ HandoffTeam 用于单条推送的协作审核。整单四模式对比使用另�
 
 ## 可复用成果 · EvidenceCheck 1.0.0
 
-**社区贡献**　2026 年 12 月 15 日，Hugo-Tian 在 openJiuwen 官方 agent-core 仓库提交了 [Feature Issue #3929](https://github.com/openJiuwen-ai/agent-core/issues/3929)，建议提供按工具调用 ID 核对数值证据的 ReActAgent 示例。提案列出了错引案例、建议接口与可重复的验收方法。提交时状态为 Open，尚无合入的 PR。
+**已上架的独立工具**　Hugo-Tian 于 12 月 15 日提交了 [EvidenceCheck 工具证据核验 1.0.0](https://agentichub.openjiuwen.com/skills/503696ce67e0451bac8bd1a1665da7a3?version=1.0.0)。12 月 22 日，我们在未登录的 Agentic Hub 市场搜索到这个 Skill，并打开了显示发布者、版本和下载入口的详情页。资产编号为 `503696ce67e0451bac8bd1a1665da7a3`。
 
-**Agentic Hub 送审记录**　2026 年 12 月 15 日，Hugo-Tian 已向 Agentic Hub 提交公开 Skill **EvidenceCheck 工具证据核验**（包名 `evidencecheck`，版本 `1.0.0`）。平台确认上传成功，资产编号为 `503696ce67e0451bac8bd1a1665da7a3`，当日核对状态为“审核中”。市场上架时间以平台审核结果为准。
+**社区已受理的提案**　12 月 15 日，我们在 openJiuwen 的 agent-core 仓库提交 [Feature Issue #3929](https://github.com/openJiuwen-ai/agent-core/issues/3929)，建议为 ReActAgent 增加按工具调用 ID 核对数值证据的示例。提案附有错引案例、接口建议和验收方法。[12 月 21 日的社区回复](https://github.com/openJiuwen-ai/agent-core/issues/3929#issuecomment-7913372794)确认已受理并交由负责人评估。12 月 23 日复核时，Issue 仍为 Open，带有 `status/ACCEPTED` 标签。是否采纳仍待答复，尚无相关 PR 合入。
 
-**核验途径**　[GitHub Feature Issue](https://github.com/openJiuwen-ai/agent-core/issues/3929) 可公开查看。获得项目访问权限后，可在[复赛分支的 Skill 目录](https://github.com/Hugo-Tian/powerplant-review-agent/tree/competition/demo-20261215/ecosystem/evidencecheck)查看并运行本次提交的 5 个文件。独立组件仅使用模拟库存示例。
+**离线复现**　从市场下载组件，或在[复赛分支的 Skill 目录](https://github.com/Hugo-Tian/powerplant-review-agent/tree/competition/demo-20261215/ecosystem/evidencecheck)查看全部 5 个文件。下方示例使用合成库存数据，无需电厂工单或模型密钥。
 
 库存查询第一次返回 A 区 13 件，第二次返回 B 区 3 件。若模型引用第一次调用，却写 A 区有 3 件，按字符串片段查找或把两次返回合在一起都可能误判。独立 Skill 逐次核对调用 ID、原文引句、符号、百分号与数字精度，能标出该错误。其他场景可直接更换输入记录。
 
@@ -42,6 +42,16 @@ python ecosystem/evidencecheck/scripts/verify.py ecosystem/evidencecheck/assets/
 $env:NO_PROXY = 'localhost,127.0.0.1,::1'
 .\.jiuwen-venv\Scripts\python.exe -W ignore -m unittest tests.test_evidence_skill tests.test_agent_openjiuwen.OpenJiuwenAgentTests.test_unsubstantiated_number_requires_review -v
 ```
+
+## EvidenceGuard 1.0.0 插件的本地验证
+
+在 EvidenceCheck 的基础上，我们把按调用 ID 核验的流程拆成五个可单独调用的工具，分别用于综合核验、数值与单位检查、跨调用错引定位、来源追溯和报告汇总。调用方可以只查来源，也可以一次拿到全部待复核项。
+
+例如，原始读数为 8 MW，模型写成了 8 kW。两边数值都是 8，插件会提示单位不符。若 A 区库存被写成 B 区的 3 件，插件会列出可能引用的另一次调用，保留原引用供人核实。匹配通过仍需人工判断对象和业务含义。
+
+12 月 23 日，插件压缩包通过 Agentic Hub 命令行工具的本地校验。解压后在 openJiuwen 0.1.19.post3 环境运行 33 项插件测试，全部通过。两条正常样例均匹配，四条异常样例分别识别出跨调用错引、引文不符、来源缺失和单位不符。上述测试只验证本地功能，市场上架状态以 Agentic Hub 公开详情为准。
+
+[插件说明与样例](plugins/evidenceguard/README.md) · [测试用例](../tests/test_evidenceguard.py)
 
 ## 如何解释现有实验
 

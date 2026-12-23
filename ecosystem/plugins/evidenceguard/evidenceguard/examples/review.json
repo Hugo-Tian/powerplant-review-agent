@@ -1,0 +1,9 @@
+{
+  "outputs": {"stock:1":"A 区有 13 件库存","stock:2":"B 区有 3 件库存","meter:1":"功率 8 MW"},
+  "evidence": [
+    {"tool":"stock:1","fact":"A 区有 3 件库存"},
+    {"tool":"stock:2","fact":"B 区无库存","quote":"已售罄"},
+    {"tool":"stock:3","fact":"C 区有 13 件库存"},
+    {"tool":"meter:1","fact":"功率 8 kW"}
+  ]
+}

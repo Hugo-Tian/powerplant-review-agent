@@ -1,0 +1,38 @@
+{
+  "package_type": "plugin",
+  "id": "evidenceguard",
+  "name": "evidenceguard",
+  "version": "1.0.0",
+  "display_name": {
+    "zh": "EvidenceGuard 智能体证据核验",
+    "en": "EvidenceGuard"
+  },
+  "description": "按调用 ID 核对引文与数值单位，追踪跨调用错引，汇总待复核项。仅处理本次提供的记录，无需模型密钥。",
+  "tags": [
+    "evidence",
+    "audit",
+    "traceability"
+  ],
+  "tools": [
+    {
+      "file": "tools/guard.py",
+      "class": "VerifyEvidence"
+    },
+    {
+      "file": "tools/guard.py",
+      "class": "CheckNumericConsistency"
+    },
+    {
+      "file": "tools/guard.py",
+      "class": "DetectCrossCallMismatch"
+    },
+    {
+      "file": "tools/guard.py",
+      "class": "CheckSourceTraceability"
+    },
+    {
+      "file": "tools/guard.py",
+      "class": "GenerateAuditReport"
+    }
+  ]
+}
