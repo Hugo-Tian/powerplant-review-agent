@@ -1,5 +1,6 @@
 <script setup>
-import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
+import EmergencyRecipients from './components/EmergencyRecipients.vue'
 import {
   confirmEmergency, explainPrediction, fetchDispatchOverview, fetchLlmStatus, fetchOrders,
   fetchProfile, getAgentReview, getDispatch, predict, recordBehavior, registerUser,
@@ -123,6 +124,20 @@ function applyTemplate(tpl) {
 
 const orderDispatches = computed(() => dispatchOverview.value?.order_dispatches || {})
 const suspectedList = computed(() => dispatchOverview.value?.suspected || [])
+const supplements = reactive({})
+const selectedAlert = computed(() => suspectedList.value.find(s => s.run_id === selectedReview.value?.run_id))
+const myAlerts = computed(() => {
+  const entries = Object.entries(dispatchOverview.value?.emergency_inbox || {})
+  return new Map(entries.filter(([, d]) => d.status !== 'rejected' && d.recipient_ids.includes(userId.value)))
+})
+const unscoredAlerts = computed(() => {
+  const scored = new Set(rows.value.map(r => r.order.event_id))
+  return Array.from(myAlerts.value).filter(([id]) => !scored.has(id))
+})
+function alertLabel(alert) {
+  if (alert.status === 'pending') return '疑似紧急预警 · 待值班核对'
+  return alert.first_ids?.includes(userId.value) ? '已确认紧急' : '紧急补发'
+}
 
 function summaryFor(eventId) {
   const live = dispatchRuns[eventId]
@@ -133,6 +148,8 @@ function summaryFor(eventId) {
       run_id: activeRun.run_id,
       mode: orch.mode || (activeRun.engine === 'openjiuwen_order' ? 'single' : activeRun.engine),
       lane: orch.lane,
+      escalated_from: orch.escalated_from,
+      delivery: activeRun.delivery,
       level: activeRun.level,
       filed_level: activeRun.filed_level,
       urgency_level: activeRun.urgency?.level,
@@ -160,7 +177,9 @@ function summaryFor(eventId) {
 function pushedRecipients(eventId) {
   const s = summaryFor(eventId)
   if (!s) return []
-  return (s.recipients || []).filter(r => r.should_push || r.pending_emergency)
+  const ids = s.delivery?.status === 'rejected' ? [] : s.delivery?.recipient_ids || []
+  return (s.recipients || []).filter(r => r.should_push || r.pending_emergency || ids.includes(r.user_id))
+    .map(r => ({ ...r, alert: ids.includes(r.user_id) ? s.delivery.status : null }))
 }
 
 function levelOf(row) {
@@ -206,14 +225,16 @@ const needsReview = r => r.effective_result.review_status === 'pending' && !!r.l
 const agentPending = computed(() => rows.value.filter(r => needsReview(r) && !r.agent_review).length)
 function myDispatchFor(eventId) {
   const s = summaryFor(eventId)
-  return s?.recipients?.find(p => p.user_id === userId.value) || null
+  const recipient = s?.recipients?.find(p => p.user_id === userId.value)
+  const alert = myAlerts.value.get(eventId)
+  if (alert) return { ...recipient, alert: true, decision_label: alertLabel(alert), should_push: true }
+  return recipient || null
 }
 function isPushedToMe(row) {
   const my = myDispatchFor(row.order.event_id)
-  // 初筛分和待值班核对均不代表已派发。
-  return Boolean(my?.should_push && !my.pending_emergency)
+  return Boolean(my?.alert || (my?.should_push && !my.pending_emergency))
 }
-const mineCount = computed(() => rows.value.filter(isPushedToMe).length)
+const mineCount = computed(() => rows.value.filter(isPushedToMe).length + unscoredAlerts.value.length)
 const filtered = computed(() => {
   const term = search.value.trim().toLowerCase()
   const result = rows.value.filter(r => {
@@ -223,6 +244,7 @@ const filtered = computed(() => {
     return true
   })
   if (sorting.value === 'score') result.sort((a, b) => b.effective_result.score - a.effective_result.score)
+  result.sort((a, b) => Number(myAlerts.value.has(b.order.event_id)) - Number(myAlerts.value.has(a.order.event_id)))
   return result
 })
 const pageCount = computed(() => Math.max(1, Math.ceil(filtered.value.length / PAGE)))
@@ -272,7 +294,18 @@ async function refreshOverview() {
   const version = ++overviewVersion
   try {
     const overview = await fetchDispatchOverview()
-    if (version === overviewVersion) dispatchOverview.value = overview
+    if (version !== overviewVersion) return
+    dispatchOverview.value = overview
+    // 另一位值班人员可能已处理预警。旧详情中的确认按钮也必须同步失效。
+    for (const [id, cached] of Object.entries(dispatchRuns)) {
+      if (cached?.status === 'loading') continue
+      const latest = orderDispatches.value[id]
+      const current = cached?.pending_review ?? cached
+      if (!latest || (current?.run_id === latest.run_id &&
+          current?.suspected_emergency?.status === latest.emergency_status)) continue
+      delete dispatchRuns[id]
+      if (activeOrderRow.value?.order.event_id === id) fetchDispatchDetail(id)
+    }
   } catch (e) {
     if (version === overviewVersion) error.value = '调度状态未能同步，请刷新列表。' + e.message
   }
@@ -358,7 +391,11 @@ watch(activeOrderRow, row => {
     getAgentReview(id).then(r => { agentRuns[id] = r }).catch(() => { delete agentRuns[id] })
   }
   const eid = row?.order.event_id
-  if (eid && !(eid in dispatchRuns)) {
+  if (eid) fetchDispatchDetail(eid)
+})
+
+function fetchDispatchDetail(eid) {
+  if (!(eid in dispatchRuns)) {
     dispatchRuns[eid] = null
     const version = detailVersion
     getDispatch(eid).then(r => {
@@ -367,7 +404,7 @@ watch(activeOrderRow, row => {
       if (version === detailVersion && dispatchRuns[eid] === null) delete dispatchRuns[eid]
     })
   }
-})
+}
 
 async function dispatchOrder(row, modeOverride = null) {
   const eid = row.order.event_id
@@ -393,13 +430,14 @@ async function decideEmergency(eventId, runId, confirmed) {
   try {
     const out = await confirmEmergency(eventId, {
       confirmed,
+      additional_user_ids: confirmed ? supplements[runId] || [] : [],
       run_id: runId,
       reviewer: reviewer.value.trim() || '值班人员',
     })
     dispatchRuns[eventId] = out
     notice.value = confirmed
-      ? `已确认为紧急：本机组共 ${out.fast_path?.people?.length || out.push_count || 0} 个岗位列为必须推送。`
-      : '已判定为不紧急，维持原推送范围。'
+      ? `已确认紧急，站内补发 ${out.delivery?.new_ids.length || 0} 人，已预警人员不重复发送。`
+      : '已解除站内预警，保留常规审核结果。'
     await refreshOverview()
   } catch (e) {
     error.value = `确认失败：${e.message}`
@@ -575,9 +613,9 @@ async function save() {
         const run = await runDispatch(createdEventId, 'multi_tiered')
         dispatchRuns[createdEventId] = run
         if (run?.people) {
-          const laneTxt = laneLabels[run.orchestration?.lane] || '按风险分层'
+          const laneTxt = run.orchestration?.escalated_from === 'yellow' ? '黄道转红道' : laneLabels[run.orchestration?.lane] || '按风险分层'
           const pushedNames = run.people.filter(p => p.push || p.should_push || p.decision === 'must' || p.decision === 'reference').map(p => recipientDisplay(p))
-          const susTxt = run.suspected_emergency?.status === 'pending' ? '，并检测到疑似紧急待值班确认' : ''
+          const susTxt = run.suspected_emergency?.status === 'pending' ? `，已站内预警 ${run.delivery?.recipient_ids.length || 0} 人，待值班核对` : ''
           notice.value = `工单已保存并完成自动派审（${laneTxt}）：建议推送 ${pushedNames.length ? pushedNames.join('、') : '0 人'}${susTxt}。`
         } else {
           notice.value = `工单已完成全岗位初筛，自动派审未执行：${run?.note || run?.error || '请检查大模型配置'}。`
@@ -618,10 +656,15 @@ async function save() {
   }
 }
 
+let alertTimer
 onMounted(() => {
   load()
+  alertTimer = setInterval(() => {
+    if (!document.hidden && (view.value === 'inbox' || view.value === 'dispatch')) refreshOverview()
+  }, 10000)
   fetchLlmStatus().then(v => { llm.value = v }).catch(() => {})
 })
+onUnmounted(() => clearInterval(alertTimer))
 </script>
 
 <template>
@@ -701,7 +744,7 @@ onMounted(() => {
         <section v-if="suspectedList.length" class="urgent-banner" aria-label="待值班确认紧急工单">
           <div class="urgent-banner-head">
             <strong>需值班人员确认（{{ suspectedList.length }} 条疑似紧急）</strong>
-            <span class="fine">确认后将按规程向本机组全部在册岗位推送；仅本地留档，不直发通知。</span>
+            <span class="fine">先预警本机组及已匹配的跨机组专工。确认时只补发漏推人员，限站内收件箱。</span>
           </div>
           <div v-for="s in suspectedList" :key="s.event_id" class="urgent-item">
             <div class="urgent-info">
@@ -709,6 +752,7 @@ onMounted(() => {
               <span class="fine">原填 {{ s.filed_level || '未填' }} → 复核 {{ s.review_level || s.level }}</span>
               <p v-if="s.duty_evidence">命中组合风险：“{{ s.duty_evidence }}”</p>
               <p v-else-if="s.urgency_span">原文依据：“{{ s.urgency_span }}”</p>
+              <EmergencyRecipients :alert="s" v-model="supplements[s.run_id]" />
             </div>
             <div class="row-actions">
               <button class="primary" @click="decideEmergency(s.event_id, s.run_id, true)" :disabled="busy">确认为紧急</button>
@@ -755,7 +799,7 @@ onMounted(() => {
                     <template v-if="summaryFor(row.order.event_id)">
                       <div class="recipient-chips">
                         <span v-for="rc in pushedRecipients(row.order.event_id)" :key="rc.user_id" class="rc-chip" :class="{ urgent: rc.pending_emergency || rc.by_policy, ref: rc.decision === 'reference' }">
-                          {{ recipientDisplay(rc) }} · {{ rc.pending_emergency ? '待确认' : rc.decision === 'reference' ? '参考' : '必推' }}
+                          {{ recipientDisplay(rc) }} · {{ rc.alert === 'pending' ? '已预警' : rc.alert === 'confirmed' ? '已发紧急通知' : rc.pending_emergency ? '待确认' : rc.decision === 'reference' ? '参考' : '必推' }}
                         </span>
                         <span v-if="!pushedRecipients(row.order.event_id).length" class="rc-chip none">无需推送（0 人）</span>
                       </div>
@@ -771,6 +815,7 @@ onMounted(() => {
                       <span class="lane-badge" :class="summaryFor(row.order.event_id).lane || 'mode'">
                         {{ laneLabels[summaryFor(row.order.event_id).lane] || dispatchModes[summaryFor(row.order.event_id).mode] || '已审核' }}
                       </span>
+                      <small v-if="summaryFor(row.order.event_id).escalated_from === 'yellow'" class="cell-line hot-text">黄道 → 红道联审</small>
                       <small v-if="summaryFor(row.order.event_id).pending_emergency" class="cell-line hot-text">待值班确认紧急</small>
                       <small v-else-if="summaryFor(row.order.event_id).critic_triggered" class="cell-line">已触发防漏推复核</small>
                     </template>
@@ -805,13 +850,21 @@ onMounted(() => {
                     <span v-if="selectedReview.orchestration?.lane" class="lane-badge" :class="selectedReview.orchestration.lane">{{ laneLabels[selectedReview.orchestration.lane] }}</span>
                     <span v-if="selectedReview.orchestration?.mode" class="fine">模式：{{ dispatchModes[selectedReview.orchestration.mode] || selectedReview.orchestration.mode }}</span>
                   </div>
+                  <div v-if="selectedReview.orchestration?.escalated_from === 'yellow'" class="message warning">
+                    <b>黄道发现疑似紧急 → 红道联审</b>
+                    <p>初审依据 · {{ selectedReview.yellow_review?.urgency?.level_span || selectedReview.urgency?.level_span || '待核实' }}</p>
+                    <p>独立校验 · {{ selectedReview.orchestration.veto_verified ? selectedReview.orchestration.veto_level : '待核实' }}</p>
+                    <p v-if="selectedReview.error">{{ selectedReview.error }}</p>
+                    <p v-else-if="selectedReview.orchestration.joint_status === 'running'">联审进行中，站内预警已先行处理。</p>
+                  </div>
                   <p v-if="selectedReview.orchestration?.critic_triggered" class="fine">已复核 · {{ selectedReview.orchestration.critic_reason }}</p>
                   <p>推送等级 <b>{{ selectedReview.level || '无已确认等级' }}</b> · 审核建议 <b>{{ selectedReview.urgency?.level || '无已确认等级' }}</b></p>
                   <p v-if="selectedReview.urgency?.reason" class="fine">{{ selectedReview.urgency.reason }}</p>
                   <p v-if="selectedReview.urgency?.level_span" class="fine">原文：“{{ selectedReview.urgency.level_span }}”</p>
 
                   <div v-if="selectedReview.suspected_emergency?.status === 'pending'" class="message warning">
-                    <p>疑似紧急，待值班人员确认。确认后有 {{ selectedReview.suspected_emergency.would_notify.length }} 名本机组人员列为必须推送。</p>
+                    <p>疑似紧急，请核实风险并检查漏推人员。仅向新增人员补发站内通知。</p>
+                    <EmergencyRecipients v-if="selectedAlert" :alert="selectedAlert" v-model="supplements[selectedReview.run_id]" />
                     <p v-if="selectedReview.suspected_emergency.duty_evidence">原文中有多项风险同时出现，请值班人员核实“{{ selectedReview.suspected_emergency.duty_evidence }}”。</p>
                     <p v-if="selectedReview.suspected_emergency.local_priority_suggestion">本地判级建议紧急，原文依据：“{{ selectedReview.suspected_emergency.local_priority_suggestion.evidence }}”。</p>
                     <div class="row-actions">
@@ -890,6 +943,12 @@ onMounted(() => {
 
       <!-- ════════════════════ 视图 2：专工收件箱（精简专工视角，隐藏调度操作） ════════════════════ -->
       <template v-else-if="view === 'inbox'">
+        <section v-if="unscoredAlerts.length" class="urgent-banner" aria-label="未评分的紧急通知">
+          <article v-for="[id, alert] in unscoredAlerts" :key="id" class="urgent-info">
+            <strong>{{ alertLabel(alert) }} · {{ alert.title }}</strong>
+            <p>{{ id }} · {{ alert.content }}</p>
+          </article>
+        </section>
         <section class="annunciator" aria-label="当前岗位工单概况">
           <div class="cell"><span>推给我的</span><strong>{{ mineCount }}</strong></div>
           <div class="cell"><span>全部记录待反馈</span><strong>{{ pending }}</strong></div>
@@ -943,6 +1002,10 @@ onMounted(() => {
               <select v-model="sorting" aria-label="排序方式"><option value="score">按当前匹配分</option><option value="time">按最近预测</option></select>
             </div>
             <div v-if="loading && !rows.length" class="empty">正在读取工单…</div>
+            <div v-else-if="!error && unscoredAlerts.length && !filtered.length && inboxScope === 'mine'" class="empty">
+              <h3>紧急通知已在上方列出</h3>
+              <p>当前没有其他符合条件的已评分工单。</p>
+            </div>
             <div v-else-if="!rows.length" class="empty"><h3>{{ error ? '工单暂时无法读取' : '这个岗位还没有推送工单' }}</h3><p>{{ error ? '检查服务连接后，点击重新加载。' : '在「值班调度台」新建工单自动派审，或在此导入模拟工单查看排序。' }}</p></div>
             <div v-else-if="!filtered.length" class="empty">
               <h3>{{ inboxScope === 'mine' ? '当前没有推送给你的工单' : '没有符合条件的工单' }}</h3>
@@ -967,8 +1030,8 @@ onMounted(() => {
                     <small>{{ types[row.effective_result.push_type] }}</small>
                   </td>
                   <td>
-                    <span v-if="myDispatchFor(row.order.event_id)" class="rc-chip" :class="{ urgent: myDispatchFor(row.order.event_id).pending_emergency, none: !myDispatchFor(row.order.event_id).should_push && !myDispatchFor(row.order.event_id).pending_emergency }">
-                      调度：{{ myDispatchFor(row.order.event_id).pending_emergency ? '待确认' : myDispatchFor(row.order.event_id).decision_label }}
+                    <span v-if="myDispatchFor(row.order.event_id)" class="rc-chip" :class="{ urgent: myDispatchFor(row.order.event_id).alert || myDispatchFor(row.order.event_id).pending_emergency, none: !myDispatchFor(row.order.event_id).should_push && !myDispatchFor(row.order.event_id).pending_emergency }">
+                      调度：{{ myDispatchFor(row.order.event_id).alert ? myDispatchFor(row.order.event_id).decision_label : myDispatchFor(row.order.event_id).pending_emergency ? '待确认' : myDispatchFor(row.order.event_id).decision_label }}
                     </span>
                     <span class="status" :class="row.effective_result.review_status">{{ statuses[row.effective_result.review_status] }}</span>
                   </td>
@@ -1006,7 +1069,7 @@ onMounted(() => {
               </section>
 
               <section v-if="myDispatchFor(selected.order.event_id)" class="fp-block ai-review">
-                <h3>值班调度结论：对你 · {{ myDispatchFor(selected.order.event_id).pending_emergency ? '待值班确认紧急' : myDispatchFor(selected.order.event_id).decision_label }}</h3>
+                <h3>值班调度结论：对你 · {{ myDispatchFor(selected.order.event_id).alert ? myDispatchFor(selected.order.event_id).decision_label : myDispatchFor(selected.order.event_id).pending_emergency ? '待值班确认紧急' : myDispatchFor(selected.order.event_id).decision_label }}</h3>
                 <p v-if="selectedReason">{{ selectedReason }}</p>
               </section>
 

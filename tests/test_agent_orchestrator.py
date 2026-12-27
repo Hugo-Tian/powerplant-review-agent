@@ -112,7 +112,7 @@ def _scripted_agent(mode: str = "multi_tiered"):
     return agent
 
 
-def _run_scripted(agent, order, pred, users, script):
+def _run_scripted(agent, order, pred, users, script, **kwargs):
     """script(kind, role, trace, query) sets trace.decision; kind is specialist / veto / critic."""
     queries = []
 
@@ -137,8 +137,104 @@ def _run_scripted(agent, order, pred, users, script):
             stack.enter_context(patch.object(module, "invoke_traced", fake_invoke))
             stack.enter_context(patch.object(module, "teardown", lambda agents: None))
             stack.enter_context(patch.object(module, "_run_coro", asyncio.run))
-        run = agent.run(order, pred, users, lambda k: [], lambda ids: [])
+        run = agent.run(order, pred, users, lambda k: [], lambda ids: [], **kwargs)
     return run, queries
+
+
+class YellowEscalationTests(unittest.TestCase):
+    order = {"event_id": "y", "title": "汽轮机检查", "content": "汽轮机轴振升高",
+             "level": "普通", "unit_no": "#1", "defect_status": "present"}
+    prediction = {"defect_review": {"status": "present"}, "effective_level": "普通",
+                  "tags": [{"code": "TURBINE", "category": "device_type"}],
+                  "triage": {"needs_dispatch_review": True}}
+
+    def respond(self, kind, role, trace, query):
+        evidence = [{"tool": "get_order", "fact": "汽轮机轴振升高"}]
+        if kind == "primary":
+            trace.decision = {"urgency": {"level": "紧急", "level_span": "轴振升高",
+                                         "reason": "初审独有判断", "evidence": evidence}, "roles": []}
+        elif kind == "veto":
+            trace.decision = {"level": "普通", "evidence": evidence, "veto_to_duty": False}
+        elif kind == "specialist":
+            trace.decision = {"own_unit": "none", "other_units": "none", "evidence": evidence}
+        else:
+            trace.decision = {"agreed": True}
+
+    def test_yellow_escalates_once_and_dissent_cannot_cancel_pending(self):
+        self.assertEqual(orch.classify_lane(self.order, self.prediction, USERS)["lane"], "yellow")
+        early = []
+        def respond(kind, role, trace, query):
+            if kind == "veto":
+                early.append("veto")
+            self.respond(kind, role, trace, query)
+
+        run, q = _run_scripted(_scripted_agent(), self.order, self.prediction, USERS, respond,
+                               on_escalation=lambda result: early.append(result["suspected_emergency"]["status"]))
+        self.assertEqual(early, ["pending", "veto"])
+        self.assertEqual([k for k, _, _ in q], ["primary", "veto"] + ["specialist"] * 3 + ["critic"])
+        self.assertNotIn("初审独有判断", q[1][2])
+        self.assertEqual(run["orchestration"]["lane"], "red")
+        self.assertEqual(run["orchestration"]["escalated_from"], "yellow")
+        self.assertEqual(run["orchestration"]["veto_level"], "普通")
+        self.assertEqual(run["yellow_review"]["urgency"]["level_span"], "轴振升高")
+        self.assertEqual(run["usage"]["calls"], 6)
+        self.assertEqual(run["suspected_emergency"]["status"], "pending")
+        self.assertEqual(run["level"], "普通")
+        self.assertTrue(run["requires_human"])
+
+    def test_unverified_urgent_quote_does_not_launch_the_team(self):
+        def respond(kind, role, trace, query):
+            self.respond(kind, role, trace, query)
+            trace.decision["urgency"]["level_span"] = "虚构的引文"
+        run, q = _run_scripted(_scripted_agent(), self.order, self.prediction, USERS, respond)
+        self.assertEqual(len(q), 1)
+        self.assertEqual(run["orchestration"]["lane"], "yellow")
+        self.assertTrue(run["requires_human"])
+
+    def test_joint_timeout_keeps_the_initial_evidence(self):
+        with patch.object(orch, "ESCALATION_TIMEOUT", 0):
+            run, _ = _run_scripted(_scripted_agent(), self.order, self.prediction, USERS, self.respond)
+        self.assertEqual(run["orchestration"]["joint_status"], "timeout")
+        self.assertEqual(run["suspected_emergency"]["status"], "pending")
+        self.assertEqual(run["urgency"]["level_span"], "轴振升高")
+        self.assertTrue(run["requires_human"])
+
+    def test_normal_yellow_does_not_escalate(self):
+        def respond(kind, role, trace, query):
+            self.respond(kind, role, trace, query)
+            trace.decision["urgency"]["level"] = "普通"
+        run, q = _run_scripted(_scripted_agent(), self.order, self.prediction, USERS, respond)
+        self.assertEqual([k for k, _, _ in q], ["primary"])
+        self.assertFalse(run["suspected_emergency"]["flag"])
+        self.assertEqual(run["orchestration"]["lane"], "yellow")
+
+    def test_api_alert_is_committed_before_joint_failure(self):
+        with TemporaryDirectory() as tmp, ExitStack() as stack:
+            app = create_app(Path(tmp) / "y.sqlite3", llm_config=LLMConfig(), agent_engine="builtin")
+            client = stack.enter_context(TestClient(app))
+            client.post("/predict", json={"order": self.order, "profile": {
+                "user_id": "t", "role": "汽轮机专工", "responsible_units": ["#1"]}}).raise_for_status()
+            seen = []
+
+            def joint(*args, **kwargs):
+                seen.append(app.state.store.emergency_inbox()["y"]["recipient_ids"])
+                raise RuntimeError("unavailable")
+
+            async def initial(agent, trace, query):
+                self.respond("primary", None, trace, query)
+
+            stack.enter_context(patch("api.context.AppContext.agent_unavailable", return_value=None))
+            stack.enter_context(patch.object(orch, "dispatch_prediction", return_value=self.prediction))
+            stack.enter_context(patch.object(orch.MultiAgentDispatchOrchestrator, "_joint_review", joint))
+            stack.enter_context(patch.object(agent_dispatch, "build_agent", return_value=object()))
+            stack.enter_context(patch.object(agent_dispatch, "invoke_traced", initial))
+            stack.enter_context(patch.object(agent_dispatch, "teardown"))
+            run = client.post("/orders/y/multi-agent-review", json={"mode": "multi_tiered"}).raise_for_status().json()
+            self.assertEqual(seen, [["t"]])
+            self.assertEqual(run["delivery"]["new_ids"], [])
+            self.assertEqual(run["orchestration"]["joint_status"], "error")
+            self.assertEqual(app.state.store.pending_reviews("y")[0]["run_id"], run["run_id"])
+            self.assertEqual(client.get("/dispatch/overview").json()["emergency_inbox"]["y"]["status"], "pending")
 
 
 class MultiAgentOrchestratorTests(unittest.TestCase):

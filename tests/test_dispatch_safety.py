@@ -227,6 +227,51 @@ class DutyQueueTests(unittest.TestCase):
     def pending(self):
         return self.store.save_dispatch_run("o", review([TURBINE, BOILER], risk=URGENT))
 
+    def alert_with_roster(self):
+        for uid, unit in (("own", "#1"), ("related", "#2"), ("extra", "#3")):
+            self.client.post("/users", json={"user_id": uid, "name": uid, "role": "锅炉专工",
+                                             "responsible_units": [unit]}).raise_for_status()
+        run = review([TURBINE, BOILER], risk=URGENT)
+        run["people"] = [run["people"][0]] + [
+            dict(run["people"][1], user_id=uid, relation=rel, currently_pushed=matched)
+            for uid, rel, matched in (("own", "own_unit", False), ("related", "other_units", True),
+                                      ("extra", "other_units", False))]
+        return self.store.save_dispatch_run("o", run)
+
+    def test_first_alert_then_only_supplement_once(self):
+        first = self.alert_with_roster()
+        self.assertEqual(set(first["delivery"]["new_ids"]), {"t", "own", "related"})
+        self.assertEqual(first["level"], "普通")
+        second = self.alert_with_roster()
+        self.assertEqual(second["delivery"]["new_ids"], [])
+        view = self.client.get("/dispatch/overview").json()
+        self.assertEqual(set(view["order_dispatches"]["o"]["delivery"]["recipient_ids"]), {"t", "own", "related"})
+        self.assertEqual([p["user_id"] for p in view["suspected"][0]["additional_candidates"]], ["extra"])
+        data = dict(self.body, run_id=second["run_id"], additional_user_ids=["own", "extra", "extra"])
+        out = self.client.post(self.url, json=data).raise_for_status().json()
+        self.assertEqual(out["delivery"]["new_ids"], ["extra"])
+        self.assertEqual(set(out["delivery"]["recipient_ids"]), {"t", "own", "related", "extra"})
+        self.assertEqual(self.client.post(self.url, json=data).status_code, 409)
+        self.assertEqual(self.store.latest_dispatch_run("o")["delivery"], out["delivery"])
+
+    def test_invalid_supplement_is_rejected_and_dismissal_closes_alert(self):
+        run = self.alert_with_roster()
+        for confirmed, uid in [(True, "unknown"), (False, "extra")]:
+            data = dict(self.body, confirmed=confirmed, run_id=run["run_id"], additional_user_ids=[uid])
+            self.assertEqual(self.client.post(self.url, json=data).status_code, 422)
+        out = self.client.post(self.url, json=dict(self.body, confirmed=False, run_id=run["run_id"])).json()
+        self.assertEqual(out["delivery"]["new_ids"], [])
+        self.assertEqual(out["delivery"]["status"], "rejected")
+        self.assertEqual(self.store.pending_reviews("o"), [])
+
+    def test_late_joint_review_cannot_reopen_confirmed_case(self):
+        first = self.alert_with_roster()
+        confirmed = self.client.post(self.url, json=dict(self.body, run_id=first["run_id"])).raise_for_status().json()
+        outcome = self.store.save_dispatch_run("o", first, replace_pending_id=first["run_id"])
+        self.assertIsNone(outcome)
+        self.assertEqual(self.store.latest_dispatch_run("o")["run_id"], confirmed["run_id"])
+        self.assertEqual(self.store.pending_reviews("o"), [])
+
     def test_duty_card_keeps_compound_quote_when_model_also_says_absent(self):
         content = "双通道均故障，已切至手动方式"
         order = dict(CASE, event_id="review-source", title="设备记录", content=content)

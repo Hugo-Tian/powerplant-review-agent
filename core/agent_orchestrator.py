@@ -3,7 +3,7 @@
 Architecture (3 lanes, L0 deterministic router = 0 tokens):
 - Green lane: unambiguous routine orders or absent defects -> deterministic rule result (0 LLM calls).
   Orders whose text carries safety/emergency cues (fire, smoke, trip, shutdown, hydrogen leak ...) never go green.
-- Yellow lane: single-discipline gray zone -> single OrderReviewAgent pass (low cost).
+- Yellow lane: single-discipline review; pending emergencies enter the red lane once.
 - Red lane: cross-discipline coupling, ambiguous/missing device, or suspected emergency ->
     0) Safety/Urgency Veto Agent runs first; its verified verdict is broadcast to every specialist;
     1) Parallel Specialist Agents (one per rostered role) sharing the full role map and roster, each deciding
@@ -53,7 +53,8 @@ from core.knowledge import ambiguous_mentions
 from core.policy import ROLE_RULES
 from core.priority import normalize_priority
 
-AGENT_VERSION = "dispatch-multi-v5-openjiuwen"
+AGENT_VERSION = "dispatch-multi-v6-openjiuwen"
+ESCALATION_TIMEOUT = 120  # seconds shared by all stages after the initial alert
 MODES = ("multi_tiered", "multi_full", "primary_verified")
 SPECIALIST_BUDGET = 4
 VETO_BUDGET = 4
@@ -405,6 +406,7 @@ class MultiAgentDispatchOrchestrator:
         *,
         unit_orders: Optional[Callable[[], list[dict]]] = None,
         tags_by_event: Optional[Callable[[], dict[str, set[str]]]] = None,
+        on_escalation: Optional[Callable[[dict], None]] = None,
     ) -> dict:
         start = time.monotonic()
         p = prediction or {}
@@ -430,8 +432,39 @@ class MultiAgentDispatchOrchestrator:
                 "mode": self.mode, "lane": "yellow", "lane_reasons": lane_info["reasons"],
                 "agents_invoked": ["single:OrderReviewAgent"], "critic_triggered": False, "critic_reason": None,
             }
-            return single
+            if (single.get("suspected_emergency") or {}).get("status") != "pending":
+                return single
+            # Persist the alert before starting any further model calls. A write failure
+            # must surface to the caller rather than masquerading as a successful alert.
+            handoff = {**single, "requires_human": True, "orchestration": {
+                **single["orchestration"], "lane": "red", "escalated_from": "yellow",
+                "lane_reasons": [*lane_info["reasons"], "黄道主审发现疑似紧急，转红道独立联审"],
+                "joint_status": "running"}}
+            if on_escalation:
+                on_escalation(handoff)
+            try:
+                return self._joint_review(order, p, users, similar, feedback_rows, unit_orders, tags_by_event,
+                                          {"reasons": handoff["orchestration"]["lane_reasons"]}, start, yellow=single)
+            except Exception as exc:
+                timeout = isinstance(exc, (TimeoutError, asyncio.TimeoutError))
+                reason = "红道联审超时" if timeout else "红道联审异常"
+                return {**handoff, "status": "partial", "duration_ms": int((time.monotonic() - start) * 1000),
+                        "error": f"{reason}（{type(exc).__name__}），保留初审预警，请值班人员核对",
+                        "orchestration": {**handoff["orchestration"], "joint_status": "timeout" if timeout else "error"}}
+        return self._joint_review(order, p, users, similar, feedback_rows, unit_orders, tags_by_event,
+                                  lane_info, start)
 
+    def _joint_review(self, order, p, users, similar, feedback_rows, unit_orders, tags_by_event,
+                      lane_info, start, *, yellow=None):
+        deadline = time.monotonic() + ESCALATION_TIMEOUT
+
+        def stage(coro):
+            if yellow is None:
+                return _run_coro(coro)
+            return _run_coro(asyncio.wait_for(coro, timeout=max(0, deadline - time.monotonic())))
+
+        classification = p.get("defect_review") or {}
+        defect = classification.get("status", order.get("defect_status"))
         if defect != "present":
             defect = "unknown"
             classification = {**classification, "status": defect}
@@ -458,8 +491,8 @@ class MultiAgentDispatchOrchestrator:
         shared = {"get_order": snapshot, "get_push_policy": box.run("get_push_policy", {})[0]}
 
         primary_mode = self.mode == "primary_verified"
-        primary = {}
-        agents_invoked = []
+        primary = yellow or {}
+        agents_invoked = ["single:OrderReviewAgent"] if yellow else []
         if primary_mode:
             primary = OrderReviewAgent(self.cfg).run(order, p, users, similar, feedback_rows,
                                                      unit_orders=unit_orders, tags_by_event=tags_by_event)
@@ -473,7 +506,7 @@ class MultiAgentDispatchOrchestrator:
         prompt = (_veto_prompt() if not primary_mode else
                   "只凭已提供的 get_order 核对当前生效等级。区分计划、已恢复与正在发生的风险。"
                   "上调必须给逐字原文 level_span，evidence 用 get_order 和逐字事实。提交 submit_safety_veto。")
-        veto = _run_coro(_investigate(
+        veto = stage(_investigate(
             self.cfg, "安全守门员", 0 if primary_mode else VETO_BUDGET, box, {"get_order": veto_order},
             prompt, f"独立核对原文风险。当前生效等级为 {base or '待确认'}。",
             [] if primary_mode else SPECIALIST_TOOLS[:2], SUBMIT_VETO, brief=primary_mode))
@@ -510,7 +543,7 @@ class MultiAgentDispatchOrchestrator:
                 return await asyncio.gather(*(specialist(role) for role in roles))
 
             role_out = {}
-            for role, trace in zip(roles, _run_coro(specialists())):
+            for role, trace in zip(roles, stage(specialists())):
                 traces.append(trace)
                 agents_invoked.append(f"specialist:{role}")
                 entries = [{**trace.decision, "role": role}] if isinstance(trace.decision, dict) else []
@@ -533,7 +566,9 @@ class MultiAgentDispatchOrchestrator:
                               and (not primary_mode or primary_risk.get("status") == "ok")
                               and not before["needs_human"] and facility_only(order, text))
         if users and not hold:
-            if primary_mode and veto_emergency and own_gaps:
+            if yellow and (not risk_ok or checked["level"] != "紧急"):
+                critic_reason = "黄道主审提示疑似紧急，独立校验未确认，请复核风险与接收范围"
+            elif primary_mode and veto_emergency and own_gaps:
                 critic_reason = "守门员有紧急原文引证，主审尚未覆盖本机组全员"
             elif before["push_count"] == 0 and not facility_exclusion:
                 critic_reason = "有缺陷工单但无任何岗位接收（必推或参考），触发漏推复核"
@@ -556,7 +591,9 @@ class MultiAgentDispatchOrchestrator:
                             "待核实": v.get("error")} for r, v in role_out.items()}
             question = (f"复核原因：{critic_reason}。当前生效等级：{base}。\n已有岗位判断：{_json(findings)}"
                         f"\n独立风险结论：{_json(veto_brief)}")
-            critic = _run_coro(_investigate(self.cfg, "对抗复核员", CRITIC_BUDGET, box, context,
+            if yellow:
+                question += "\n黄道主审原文依据：" + _json(primary_risk.get("level_span"))
+            critic = stage(_investigate(self.cfg, "对抗复核员", CRITIC_BUDGET, box, context,
                                              _critic_prompt(roles), question, SPECIALIST_TOOLS[:2], SUBMIT_CRITIC))
             traces.append(critic)
             stage_usage["critic"] = critic.usage
@@ -595,7 +632,7 @@ class MultiAgentDispatchOrchestrator:
         incomplete = hold or not roles or bool(dispatch["needs_human"]) or not risk_ok
         no_decisions = not any(any(d is not None for d in values.values()) for values in _decisions(role_out).values())
         status = "error" if errors and no_decisions else "partial" if incomplete or errors else "ok"
-        return {
+        result = {
             "event_id": order["event_id"], "engine": self.engine, "agent_version": AGENT_VERSION,
             "model": self.model, "filed_level": filed, "review_level": p.get("effective_level"),
             "escalations": [], **dispatch, "status": status, "level": base, "roles": role_out,
@@ -618,3 +655,8 @@ class MultiAgentDispatchOrchestrator:
                 "emergency_applied_roles": sorted(pending_roles) if veto_emergency else [],
             },
         }
+        if yellow:
+            result["yellow_review"] = {key: yellow.get(key) for key in
+                                       ("urgency", "roles", "suspected_emergency", "questions", "tool_calls")}
+            result["orchestration"].update(escalated_from="yellow", joint_status=status, primary_pending=True)
+        return result

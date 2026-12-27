@@ -216,6 +216,12 @@ def build_router(ctx: AppContext) -> APIRouter:
         if needs_llm and (off := ctx.agent_unavailable("多智能体协作审核")):
             return off
         tags = [t["code"] for t in (prediction or {}).get("tags", [])]
+        early_id = None
+
+        def persist_alert(handoff):
+            nonlocal early_id
+            early_id = ctx.store.save_dispatch_run(event_id, handoff)["run_id"]
+
         out = MultiAgentDispatchOrchestrator(ctx.analyzer.config, mode=mode).run(
             order,
             prediction,
@@ -224,8 +230,10 @@ def build_router(ctx: AppContext) -> APIRouter:
             feedback_rows=ctx.store.feedback_rows,
             unit_orders=ctx.store.all_orders,
             tags_by_event=ctx.store.latest_tags_by_event,
+            on_escalation=persist_alert,
         )
-        return include_pending(ctx.store.save_dispatch_run(event_id, out))
+        saved = ctx.store.save_dispatch_run(event_id, out, replace_pending_id=early_id)
+        return include_pending(saved or ctx.store.latest_dispatch_run(event_id))
 
     @router.post("/orders/{event_id}/multi-agent-review", tags=["审核助手"],
                  summary="工单协作审核，可选择分层、全量岗位专家或整单主审加独立校验")
@@ -247,9 +255,13 @@ def build_router(ctx: AppContext) -> APIRouter:
             raise HTTPException(status_code=409, detail="待确认记录已更新，请刷新后核对")
         from core.agent_dispatch import confirm_emergency
         _, users = ctx.dispatch_users(event_id)
+        additional = set(body.additional_user_ids)
+        if additional and (not body.confirmed or not body.run_id or additional - {u["user_id"] for u in users}):
+            raise HTTPException(status_code=422, detail="补发需确认当前紧急记录，并选择在册专工")
         out = confirm_emergency(
             run, ctx.find_order(event_id), users, confirmed=body.confirmed, reviewer=body.reviewer, comment=body.comment
         )
+        out["suspected_emergency"]["additional_user_ids"] = sorted(additional)
         saved = ctx.store.save_dispatch_run(event_id, out, resolve_run_id=run["run_id"])
         if saved is None:
             raise HTTPException(status_code=409, detail="这条工单已处理或更新，请刷新后核对")
@@ -310,6 +322,9 @@ def build_router(ctx: AppContext) -> APIRouter:
                     "run_id": run.get("run_id"),
                     "mode": orch.get("mode") or ("single" if run.get("engine") == "openjiuwen_order" else run.get("engine")),
                     "lane": orch.get("lane"),
+                    "escalated_from": orch.get("escalated_from"),
+                    "joint_status": orch.get("joint_status"),
+                    "delivery": run.get("delivery"),
                     "level": run.get("level"),
                     "filed_level": run.get("filed_level"),
                     "urgency_level": urg.get("level"),
@@ -347,6 +362,9 @@ def build_router(ctx: AppContext) -> APIRouter:
                         "duty_evidence": sus.get("duty_evidence"),
                         "local_priority_suggestion": sus.get("local_priority_suggestion"),
                         "would_notify": [person(u) for u in sus.get("would_notify") or []],
+                        "notified": [person(u) for u in (run.get("delivery") or {}).get("recipient_ids", [])],
+                        "additional_candidates": [person(u) for u in names if roles.get(u)
+                                                  and u not in (run.get("delivery") or {}).get("recipient_ids", [])],
                     }
                 )
             elif sus.get("status") in ("confirmed", "rejected"):
@@ -371,6 +389,9 @@ def build_router(ctx: AppContext) -> APIRouter:
                 )
         offline, todo = ctx.dispatch_queues()
         return {
+            "emergency_inbox": {eid: {**entry, "title": orders.get(eid, {}).get("title", eid),
+                                     "content": orders.get(eid, {}).get("content", "")}
+                                for eid, entry in ctx.store.emergency_inbox().items()},
             "suspected": suspected,
             "decided": decided[:20],
             "fast_path": fast[:20],

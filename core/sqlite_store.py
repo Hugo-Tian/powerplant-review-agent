@@ -172,6 +172,24 @@ def encode(value):
     return json.dumps(value, ensure_ascii=False, allow_nan=False)
 
 
+def _emergency_delivery(record, previous):
+    """Project an incident into the local inbox. Never change the assessed level or model votes."""
+    status = record["suspected_emergency"]["status"]
+    prior = (previous or {}).get("delivery") or {}
+    sent = set(prior.get("recipient_ids", []))
+    targets = set()
+    if status != "rejected":
+        for person in record.get("people", []):
+            if (person.get("relation") == "own_unit" or person.get("currently_pushed")
+                    or person.get("decision") in ("must", "reference")):
+                targets.add(person["user_id"])
+        if status == "confirmed":
+            targets.update(record["suspected_emergency"].get("additional_user_ids", []))
+    return {"status": status, "recipient_ids": sorted(sent | targets),
+            "first_ids": prior.get("first_ids", sorted(targets) if status == "pending" else []),
+            "new_ids": sorted(targets - sent)}
+
+
 class SQLiteOrderStore:
     def __init__(self, path):
         self.path = Path(path).resolve()
@@ -674,11 +692,22 @@ class SQLiteOrderStore:
                 ORDER BY sequence DESC LIMIT 1""", (prediction_id,)).fetchone()
         return decode(row['result_json']) if row else None
 
-    def save_dispatch_run(self, event_id, result, *, resolve_run_id=None):
+    def save_dispatch_run(self, event_id, result, *, resolve_run_id=None, replace_pending_id=None):
         """Persist the order review and its shared risk assessment in one transaction."""
         record = dict(result, run_id=str(uuid4()), event_id=event_id,
                       created_at=datetime.now(timezone.utc).isoformat())
         with self.connection() as conn:
+            state = (record.get("suspected_emergency") or {}).get("status")
+            if state == "pending" or resolve_run_id is not None or replace_pending_id is not None:
+                conn.execute("BEGIN IMMEDIATE")
+                row = conn.execute("""SELECT r.run_id, r.result_json FROM pending_emergencies p
+                                      JOIN dispatch_runs r ON p.run_id=r.run_id WHERE p.event_id=?""",
+                                   (event_id,)).fetchone()
+                # A human decision or a newer review wins over a slow red-lane completion.
+                if replace_pending_id is not None and (not row or row["run_id"] != replace_pending_id):
+                    return None
+                if state in ("pending", "confirmed", "rejected"):
+                    record["delivery"] = _emergency_delivery(record, decode(row["result_json"]) if row else None)
             if resolve_run_id is not None:
                 # Compare and close in the same transaction as the immutable decision record.
                 closed = conn.execute("DELETE FROM pending_emergencies WHERE event_id=? AND run_id=?",
@@ -699,6 +728,16 @@ class SQLiteOrderStore:
                               ON CONFLICT(event_id) DO UPDATE SET run_id=excluded.run_id""",
                              (event_id, record["run_id"]))
         return record
+
+    def emergency_inbox(self):
+        """One current delivery per order, independent of the latest 200 reviews and prediction history."""
+        with self.connection() as conn:
+            rows = conn.execute("""SELECT event_id, json_extract(result_json,'$.delivery') AS delivery
+                FROM dispatch_runs WHERE sequence IN (
+                    SELECT MAX(sequence) FROM dispatch_runs
+                    WHERE json_type(result_json, '$.delivery')='object' GROUP BY event_id)
+                ORDER BY sequence DESC""").fetchall()
+        return {r["event_id"]: decode(r["delivery"]) for r in rows}
 
     def pending_reviews(self, event_id=None):
         """Active duty queue is independent of the recent review history and its page size."""

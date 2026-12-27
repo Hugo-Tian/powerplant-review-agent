@@ -272,6 +272,8 @@ class AgentBatchInput(InputModel):
 
 
 class EmergencyConfirmInput(InputModel):
+    additional_user_ids: list[Identifier] = Field(default_factory=list, max_length=200,
+                                                  description="确认紧急时勾选补发的在册专工，已预警人员自动去重")
     run_id: str | None = Field(default=None, min_length=1, max_length=100, description="当前显示的待确认审核记录 ID")
     confirmed: bool = Field(description="true：确认是紧急事件，按规程推送本机组各专业；false：不是紧急")
     reviewer: str = Field(min_length=1, max_length=200)

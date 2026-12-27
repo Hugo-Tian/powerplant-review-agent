@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
+import EmergencyRecipients from './EmergencyRecipients.vue'
 import { confirmEmergency, fetchDispatchOverview, fetchShiftLatest, runDispatchFocus, runShiftReview } from '../api.js'
 
 const props = defineProps({ reviewer: String, llm: Object })
@@ -11,6 +12,7 @@ const busy = ref('')
 const error = ref('')
 const notice = ref('')
 const comments = ref({})
+const supplements = ref({})
 const batchLimit = ref(6)
 const reviewable = computed(() => (props.llm?.enabled ? data.value?.todo : data.value?.offline_todo) || 0)
 const batch = ref(null)
@@ -41,11 +43,12 @@ const reviewShift = () => run('shift', async () => {
 const decide = (s, confirmed) => run(`decide-${s.event_id}`, async () => {
   notice.value = ''
   const out = await confirmEmergency(s.event_id, { confirmed, run_id: s.run_id, reviewer: reviewerName.value.trim() || '值班人员',
+                                                   additional_user_ids: confirmed ? supplements.value[s.run_id] || [] : [],
                                                    comment: (comments.value[s.event_id] || '').trim() })
   emit('decided', s.event_id, out)
   notice.value = confirmed
-    ? `已确认“${s.title}”为紧急：按推送规程推送本机组各专业 ${out.fast_path?.people?.length || 0} 人。`
-    : `已判定“${s.title}”不是紧急，维持原推送。`
+    ? `已确认“${s.title}”为紧急，站内补发 ${out.delivery?.new_ids.length || 0} 人，已预警人员不重复发送。`
+    : `已解除“${s.title}”的站内预警，保留常规审核结果。`
   data.value = await fetchDispatchOverview()
 })
 
@@ -82,7 +85,7 @@ onMounted(refresh)
     <section class="learn-section" aria-labelledby="s-title">
       <header>
         <h2 id="s-title">待确认的疑似紧急<span v-if="data?.suspected.length" class="count-badge">{{ data.suspected.length }}</span></h2>
-        <p>审核发现紧急线索或设备功能失效时，请核对原文并确认。确认为紧急后，本机组各专业列为必须推送。</p>
+        <p>疑似紧急先发站内预警。请核对原文和名单，勾选漏推专工后确认。已预警人员不重复发送。</p>
       </header>
       <p v-if="data && !data.suspected.length" class="empty-line">现在没有待确认的疑似紧急。</p>
       <article v-for="s in data?.suspected || []" :key="s.event_id" class="duty-card warning-card" :aria-label="`疑似紧急 ${s.title}`">
@@ -101,7 +104,7 @@ onMounted(refresh)
         <p v-if="s.local_priority_suggestion">本地判级建议紧急，原文依据：“{{ s.local_priority_suggestion.evidence }}”</p>
         <p v-for="r in s.by_roles" :key="r.span" class="fine">岗位代理上报：{{ r.level }}，原文“{{ r.span }}”</p>
         <p v-for="f in s.by_states || []" :key="f.object + f.span" class="fine">工单理解判为失效：{{ f.object }}，原文“{{ f.span }}”</p>
-        <p>确认后通知：{{ s.would_notify.length ? people(s.would_notify) : '本系统中没有负责该机组的人员' }}</p>
+        <EmergencyRecipients :alert="s" v-model="supplements[s.run_id]" />
         <div class="row-buttons tight">
           <input v-model="comments[s.event_id]" class="comment" maxlength="200" placeholder="说明（可选）" :aria-label="`说明 ${s.event_id}`" />
           <button class="primary" @click="decide(s, true)" :disabled="!!busy">确认为紧急</button>
