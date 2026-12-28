@@ -1,5 +1,5 @@
 <script setup>
-import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onActivated, onDeactivated, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import EmergencyRecipients from './components/EmergencyRecipients.vue'
 import {
   confirmEmergency, explainPrediction, fetchDispatchOverview, fetchLlmStatus, fetchOrders,
@@ -657,10 +657,13 @@ async function save() {
 }
 
 let alertTimer
+let active = false
+onActivated(() => { active = true })
+onDeactivated(() => { active = false })
 onMounted(() => {
   load()
   alertTimer = setInterval(() => {
-    if (!document.hidden && (view.value === 'inbox' || view.value === 'dispatch')) refreshOverview()
+    if (active && !document.hidden && (view.value === 'inbox' || view.value === 'dispatch')) refreshOverview()
   }, 10000)
   fetchLlmStatus().then(v => { llm.value = v }).catch(() => {})
 })
@@ -674,6 +677,7 @@ onUnmounted(() => clearInterval(alertTimer))
         <svg viewBox="0 0 40 40" aria-hidden="true"><rect x="3" y="3" width="34" height="34" rx="3" /><path d="M22 7 12 22h8l-2 11 10-15h-8z" /></svg>
         <span>工单推送<small>电厂智能派审</small></span>
       </a>
+      <slot name="plant" />
       <div class="nav-items">
         <button :aria-current="view === 'dispatch' ? 'page' : null" @click="view = 'dispatch'">
           <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 4h14M3 10h14M3 16h9" /></svg>

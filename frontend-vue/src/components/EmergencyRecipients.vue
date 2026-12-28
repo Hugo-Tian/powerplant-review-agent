@@ -1,7 +1,12 @@
 <script setup>
-defineProps({ alert: { type: Object, required: true } })
+defineProps({
+  alert: { type: Object, required: true },
+  label: {
+    type: Function,
+    default: p => [p.name || p.user_id, p.role, p.responsible_units?.join('/')].filter(Boolean).join(' · '),
+  },
+})
 const selected = defineModel({ type: Array, default: () => [] })
-const label = p => [p.name || p.user_id, p.role, p.responsible_units?.join('/')].filter(Boolean).join(' · ')
 </script>
 
 <template>

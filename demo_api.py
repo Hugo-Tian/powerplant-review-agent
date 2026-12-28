@@ -14,6 +14,7 @@ from api.routers import agents as agents_router
 from api.routers import learning as learning_router
 from api.routers import orders as orders_router
 from api.routers import users as users_router
+from api.routers import wind as wind_router
 from api.schemas import (  # noqa: F401 - re-exported for backward compatibility
     ActionType,
     AgentBatchInput,
@@ -139,6 +140,7 @@ def create_app(
     router.include_router(users_router.build_router(ctx))
     router.include_router(learning_router.build_router(ctx))
     router.include_router(agents_router.build_router(ctx))
+    router.include_router(wind_router.build_router(ctx))
 
     app.include_router(router)
     app.include_router(router, prefix="/api", include_in_schema=False)
