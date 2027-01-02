@@ -12,6 +12,7 @@ from copy import deepcopy
 from typing import Callable, Optional
 
 from core import usage as token_usage
+from core.review_events import current_sink
 from core.agent import RESULT_CHARS, TOOL_LABELS, TOOLS, unverified_numbers
 from core.agent_openjiuwen import _api_base, _jw_provider, _run_coro, available, import_error
 from core.dispatch_risk import absence_conflict, duty_evidence, risk_terms
@@ -187,6 +188,7 @@ class Trace:
 
     def __init__(self, name: str, budget: int = ORDER_BUDGET):
         self.name, self.budget, self.calls = name, budget, 0
+        self.publish = current_sink()
         self.steps: list[dict] = []
         self.used: set[str] = set()
         self.outputs: dict[str, str] = {}
@@ -406,6 +408,8 @@ def wrap_tools(specs: list[dict], box, trace: Trace, submit_spec: dict, labels: 
             trace.steps.append({"agent": trace.name, "agent_label": trace.name, "tool": _name,
                                 "label": labels.get(_name, _name), "args": args, "summary": summary, "ok": ok,
                                 "thought": trace.thought, "result": content[:1500]})
+            if trace.publish:
+                trace.publish("tool", agent=trace.name, label=labels.get(_name, _name), ok=ok)
             trace.thought = ""
             return content
         tools.append(jw_tool(call, name=spec["name"], description=spec["description"], input_params=spec["parameters"]))
@@ -423,9 +427,14 @@ async def invoke_traced(agent, trace: Trace, query: str):
     """Run one agent, recording the model's text before each tool call as that step's thought."""
     start = time.monotonic()
     try:
+        if trace.publish:
+            trace.publish("start", agent=trace.name)
+
         async def after_model(ctx):
             resp = getattr(ctx.inputs, "response", None)
             token_usage.add_jiuwen(trace.usage, resp)
+            if trace.publish:
+                trace.publish("model", agent=trace.name, usage=trace.usage.copy())
             text = getattr(resp, "content", None)
             if isinstance(text, str) and text.strip():
                 trace.thought = text.strip()[:300]
@@ -433,7 +442,11 @@ async def invoke_traced(agent, trace: Trace, query: str):
         await agent.invoke({"query": query, "conversation_id": f"c_{uuid.uuid4().hex[:8]}"})
     except Exception as exc:
         trace.error = f"{type(exc).__name__}: {exc}"[:300]
-    trace.ms = int((time.monotonic() - start) * 1000)
+    finally:
+        trace.ms = int((time.monotonic() - start) * 1000)
+        if trace.publish:
+            trace.publish("finish", agent=trace.name, ok=trace.error is None and trace.decision is not None,
+                          duration_ms=trace.ms)
 
 
 def teardown(agents: list):

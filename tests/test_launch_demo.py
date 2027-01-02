@@ -51,6 +51,14 @@ class DemoLaunchTests(unittest.TestCase):
         self.prepare()
         self.assertEqual(self.runner.call_args.args[0][-2:], ["run", "build"])
 
+    def test_thermal_inputs_invalidate_frontend_build(self):
+        sample = self.root / "data" / "synthetic" / "thermal_routes.json"
+        sample.parent.mkdir(parents=True)
+        sample.write_text("[]")
+        original = launch.frontend_digest(self.front)
+        sample.write_text("[{}]")
+        self.assertNotEqual(original, launch.frontend_digest(self.front))
+
     def test_partial_assets_or_changed_lockfile_require_rebuild(self):
         self.runner.side_effect = self.fake_build
         self.prepare()

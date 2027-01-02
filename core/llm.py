@@ -26,6 +26,8 @@ from typing import Callable, Optional
 
 import httpx
 
+from core import usage as token_usage
+
 from core.nlp import (DEVICE_TYPE_DICT, FAULT_TYPE_DICT, KEYWORD_DICT,
                       MANUFACTURER_DICT, ExtractedTag)
 
@@ -333,6 +335,7 @@ class OrderAnalysis:
     cached: bool = False
     duration_ms: int = 0
     error: Optional[str] = None
+    usage: Optional[dict] = None
 
     def to_public(self) -> dict:
         d = asdict(self)
@@ -494,6 +497,7 @@ class OrderAnalyzer:
             review = None
         return OrderAnalysis(status="ok", tags=tags, new_terms=terms, level_review=review, states=states, defect_review=defect, priority_review=priority,
                              dropped=dropped, model=self.config.model, cached=cached,
+                             usage=token_usage.empty() if cached else token_usage.add_openai(token_usage.empty(), _usage),
                              duration_ms=int((time.monotonic() - start) * 1000))
 
 

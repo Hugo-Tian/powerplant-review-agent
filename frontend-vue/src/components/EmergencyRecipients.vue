@@ -19,6 +19,7 @@ const selected = defineModel({ type: Array, default: () => [] })
         <input type="checkbox" v-model="selected" :value="p.user_id" />
         {{ label(p) }}
       </label>
+      <p v-if="selected.length">已选 {{ selected.length }} 人，确认后只补发给 {{ alert.additional_candidates.filter(p => selected.includes(p.user_id)).map(p => p.name || p.user_id).join('、') }}。</p>
     </fieldset>
   </div>
 </template>

@@ -1,5 +1,8 @@
 <script setup>
 import { computed, nextTick, onActivated, onDeactivated, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
+import { streamReview } from './liveReview.js'
+import ThermalRoutes from './components/ThermalRoutes.vue'
+import routeSamples from '../../data/synthetic/thermal_routes.json'
 import EmergencyRecipients from './components/EmergencyRecipients.vue'
 import {
   confirmEmergency, explainPrediction, fetchDispatchOverview, fetchLlmStatus, fetchOrders,
@@ -13,6 +16,8 @@ import ConsultPanel from './components/ConsultPanel.vue'
 import { DEMO_TEMPLATES, PLANT_PROFILES, shortUnitRole } from './roster.js'
 import sampleRequests from '../../data/synthetic/predict_requests.json'
 
+const modeParam = new URLSearchParams(location.search).get('thermal')
+const recording = ['replay', 'live'].includes(modeParam) ? modeParam : null
 const profiles = PLANT_PROFILES
 const profileMap = Object.fromEntries(profiles.map(p => [p.user_id, p]))
 // 方案 B 双视角：dispatch = 值班调度台（默认），inbox = 专工收件箱，duty = 值班台，learn = 学习与评估
@@ -26,7 +31,11 @@ const dispatchOverview = ref(null)
 const dispatchFilter = ref('all') // all | pending_emergency | unreviewed | pushed
 const dispatchSearch = ref('')
 const dispatchPage = ref(1)
-const dispatchSelectedId = ref(null)
+const dispatchSelectedId = ref(recording === 'live' ? sessionStorage.getItem('thermal.review') : null)
+if (recording === 'live') watch(dispatchSelectedId, id => {
+  if (id) sessionStorage.setItem('thermal.review', id)
+  else sessionStorage.removeItem('thermal.review')
+})
 
 // 专工收件箱（单专工视角）
 const rows = ref([])
@@ -42,7 +51,17 @@ const PAGE = 10
 const llm = ref(null)
 const loading = ref(false)
 const busy = ref(false)
+const live = recording === 'live'
+const activity = ref(null)
 const autoStatus = ref('')
+function reviewCreated(id) {
+  if (!activity.value) return runDispatch(id, 'multi_tiered')
+  const active = activity.value
+  return streamReview(id, 'multi_tiered', event => {
+    active.events.push(event)
+    if (event.kind === 'escalation') refreshOverview()
+  })
+}
 const error = ref('')
 const notice = ref('')
 const progress = ref(null)
@@ -114,6 +133,17 @@ function recipientDisplay(rc) {
     },
   )
 }
+async function createSample(tpl) {
+  await openModal('create', null)
+  applyTemplate(tpl)
+}
+
+function showSample(row) {
+  dispatchFilter.value = 'all'
+  dispatchSearch.value = ''
+  selectDispatchOrder(row)
+}
+
 function applyTemplate(tpl) {
   form.title = tpl.title
   form.content = tpl.content
@@ -333,7 +363,10 @@ async function load({ clearNotice = false } = {}) {
     }
     allOrders.value = globalItems
     rows.value = userItems
-    if (!dispatchSelected.value) dispatchSelectedId.value = allOrders.value[0]?.order.event_id ?? null
+    if (!dispatchSelected.value) {
+      const first = recording === 'replay' && allOrders.value.find(r => r.order.title === routeSamples[0].title)
+      dispatchSelectedId.value = (first || allOrders.value[0])?.order.event_id ?? null
+    }
     dispatchPage.value = Math.min(dispatchPage.value, dispatchPageCount.value)
     page.value = Math.min(page.value, pageCount.value)
   } catch (e) {
@@ -593,12 +626,24 @@ async function save() {
         defect_status: form.defect_status,
         unit_no: form.unit || null,
       }
+      if (live && form.autoDispatch) {
+        notice.value = ''
+        error.value = ''
+        activity.value = { order: orderPayload, events: [], completed: 0, total: profiles.length, intake: null }
+        modal.value.close()
+        window.scrollTo(0, 0)
+      }
       // 先为全部在册专工计算初筛分（第 1 个岗位触发工单理解，其余岗位直接命中缓存 ~30ms）
       autoStatus.value = `正在为全部 ${profiles.length} 个在册岗位计算初筛匹配分…`
       let firstResult = null
-      for (const p of profiles) {
+      for (const [index, p] of profiles.entries()) {
+        autoStatus.value = `正在进行岗位初筛 · ${index + 1} / ${profiles.length}`
         const res = await predict({ order: orderPayload, user_id: p.user_id })
         if (!firstResult) firstResult = res
+        if (activity.value) {
+          activity.value.completed = index + 1
+          activity.value.intake = firstResult.analysis
+        }
       }
       createdEventId = firstResult.event_id
       dispatchSelectedId.value = createdEventId
@@ -610,9 +655,12 @@ async function save() {
       if (form.autoDispatch && (llm.value?.enabled || form.defect_status === 'absent')) {
         autoStatus.value = '正在按风险分层自动路由与复核接收范围…'
         dispatchRuns[createdEventId] = { status: 'loading' }
-        const run = await runDispatch(createdEventId, 'multi_tiered')
+        const run = await reviewCreated(createdEventId)
         dispatchRuns[createdEventId] = run
-        if (run?.people) {
+        if (activity.value && run?.people) {
+          activity.value.result = run
+          if (run.status === 'error' || run.error) error.value = '部分审核未完成，请查看审核记录并人工核对。'
+        } else if (run?.people) {
           const laneTxt = run.orchestration?.escalated_from === 'yellow' ? '黄道转红道' : laneLabels[run.orchestration?.lane] || '按风险分层'
           const pushedNames = run.people.filter(p => p.push || p.should_push || p.decision === 'must' || p.decision === 'reference').map(p => recipientDisplay(p))
           const susTxt = run.suspected_emergency?.status === 'pending' ? `，已站内预警 ${run.delivery?.recipient_ids.length || 0} 人，待值班核对` : ''
@@ -639,7 +687,10 @@ async function save() {
     }
   } catch (e) {
     if (saved) {
+      delete dispatchRuns[createdEventId]
       error.value = `工单已保存，但自动派审失败：${e.message}`
+    } else if (activity.value) {
+      error.value = '初筛中断，请刷新核对工单。' + e.message
     } else {
       modalError.value = e.message
     }
@@ -648,12 +699,15 @@ async function save() {
     busy.value = false
   }
   if (saved) {
+    const saveError = error.value
     await load()
+    if (saveError && !error.value) error.value = saveError
     if (createdEventId) {
       dispatchSelectedId.value = createdEventId
       selectedId.value = createdEventId
     }
   }
+  activity.value = null
 }
 
 let alertTimer
@@ -700,7 +754,8 @@ onUnmounted(() => clearInterval(alertTimer))
       </div>
       <div class="lamp-box" :class="{ on: llm?.enabled }">
         <span class="lamp" aria-hidden="true"></span>
-        <p>{{ llm?.enabled ? '大模型在线' : '大模型未启用' }}<small>{{ llm?.enabled ? llm.model : '仅规则 + TF-IDF' }}</small></p>
+        <p v-if="recording === 'replay' && !llm?.enabled">本地回放<small>不发起在线调用</small></p>
+        <p v-else>{{ llm?.enabled ? '大模型在线' : '大模型未启用' }}<small>{{ llm?.enabled ? llm.model : '仅规则 + TF-IDF' }}</small></p>
       </div>
       <a class="docs-link" href="/docs" target="_blank" rel="noreferrer">接口文档</a>
     </nav>
@@ -709,7 +764,7 @@ onUnmounted(() => clearInterval(alertTimer))
       <header class="topbar">
         <div>
           <h1>{{ ({ dispatch: '值班调度台', inbox: '专工收件箱', duty: '值班台', learn: '学习与评估' })[view] }}</h1>
-          <p>{{ ({
+          <p v-if="!live || view !== 'dispatch'">{{ ({
             dispatch: '工单入库自动全岗位初筛并按风险分层派审，直接展示推给谁；你只需处理疑似紧急或疑点工单。',
             inbox: '专工视角：只看推送给你的工单与依据，直接确认或修改反馈，无需操作底层调度。',
             duty: '集中确认疑似紧急、运行值班长班次报告与批量查漏推多推。',
@@ -717,8 +772,9 @@ onUnmounted(() => clearInterval(alertTimer))
           })[view] }}</p>
         </div>
         <div v-if="view === 'dispatch'" class="topbar-actions">
-          <span class="role-badge">在册专工：{{ profiles.length }} 人（4 专业 × #1/#2、#3/#4 机组）</span>
-          <button class="primary" @click="openModal('create', null)" :disabled="busy || loading">新建工单并自动派审</button>
+          <span v-if="live">{{ llm?.enabled ? llm.model + ' · 在线审核' : llm ? '模型未连接' : '读取模型配置…' }}</span>
+          <span v-else class="role-badge">在册专工：{{ profiles.length }} 人（4 专业 × #1/#2、#3/#4 机组）</span>
+          <button :class="{primary: !live}" @click="openModal('create', null)" :disabled="busy || loading || (live && !llm)">新建工单并自动派审</button>
         </div>
         <label v-else-if="view === 'inbox' || view === 'learn'" class="role-picker">当前岗位
           <select v-model="userId" @change="changeProfile" :disabled="busy || loading" aria-label="当前岗位">
@@ -729,7 +785,11 @@ onUnmounted(() => clearInterval(alertTimer))
 
       <!-- ════════════════════ 视图 1：值班调度台（默认主视角） ════════════════════ -->
       <template v-if="view === 'dispatch'">
-        <section class="annunciator annunciator-4" aria-label="全局工单派审概况">
+        <ThermalRoutes v-if="recording" :orders="allOrders" :summaries="orderDispatches"
+          :current="dispatchSelected?.order.event_id" :review="selectedReview" :profiles="profileMap"
+          :busy="busy || loading || !!activity || (live && !llm)" :activity="activity" :mode="recording" :online="llm?.enabled"
+          @select="showSample" @create="createSample" />
+        <section v-else class="annunciator annunciator-4" aria-label="全局工单派审概况">
           <button class="cell" @click="dispatchFilter = 'all'"><span>全部工单</span><strong>{{ dispatchStats.total }}</strong></button>
           <button class="cell green" @click="dispatchFilter = 'pushed'"><span>已自动派审</span><strong>{{ dispatchStats.dispatched }}</strong></button>
           <button class="cell red" :class="{ lit: dispatchStats.pendingEmergency }" @click="dispatchFilter = 'pending_emergency'" :disabled="!dispatchStats.pendingEmergency">
@@ -740,7 +800,7 @@ onUnmounted(() => clearInterval(alertTimer))
           </button>
         </section>
 
-        <div v-if="autoStatus" class="import-progress" role="status"><progress></progress><span>{{ autoStatus }}</span></div>
+        <div v-if="autoStatus && !activity" class="import-progress" role="status"><progress></progress><span>{{ autoStatus }}</span></div>
         <div v-if="error" class="message error" role="alert">{{ error }} <button @click="load()" :disabled="busy || loading">重新加载</button></div>
         <div v-if="notice" class="message success" role="status">{{ notice }}</div>
 
@@ -751,6 +811,9 @@ onUnmounted(() => clearInterval(alertTimer))
             <span class="fine">先预警本机组及已匹配的跨机组专工。确认时只补发漏推人员，限站内收件箱。</span>
           </div>
           <div v-for="s in suspectedList" :key="s.event_id" class="urgent-item">
+            <button v-if="recording === 'replay' && dispatchSelectedId !== s.event_id" class="link-title"
+              @click="dispatchSelectedId = s.event_id">{{ s.title }} · 已站内预警 {{ s.notified?.length || 0 }} 人 · 点击核对名单</button>
+            <template v-else>
             <div class="urgent-info">
               <button class="link-title" @click="dispatchSelectedId = s.event_id">{{ s.title }}</button>
               <span class="fine">原填 {{ s.filed_level || '未填' }} → 复核 {{ s.review_level || s.level }}</span>
@@ -762,10 +825,11 @@ onUnmounted(() => clearInterval(alertTimer))
               <button class="primary" @click="decideEmergency(s.event_id, s.run_id, true)" :disabled="busy">确认为紧急</button>
               <button @click="decideEmergency(s.event_id, s.run_id, false)" :disabled="busy">不是紧急</button>
             </div>
+            </template>
           </div>
         </section>
 
-        <div class="workbench">
+        <div v-if="!live || (allOrders.length && !activity)" class="workbench">
           <section class="queue" aria-label="全局工单派审队列">
             <div class="queue-head">
               <h2>工单派审列表 <span>{{ dispatchFiltered.length }}</span></h2>
@@ -1164,10 +1228,11 @@ onUnmounted(() => clearInterval(alertTimer))
       <form @submit.prevent="save">
         <div class="modal-heading"><h2 id="dialog-title">{{ modalKind === 'create' ? '新建工单并自动派审' : modalKind === 'confirm' ? '人工确认' : '修改推送结果' }}</h2><button type="button" class="close" @click="modal.close()" :disabled="busy" aria-label="关闭弹窗">×</button></div>
         <template v-if="modalKind === 'create'">
-          <p class="fine">保存后将自动为全部 {{ profiles.length }} 位在册专工（#1/#2 与 #3/#4 机组）计算初筛分，并自动按风险分层判断推送给谁。</p>
-          <div class="template-bar">
+          <p v-if="live" class="fine">{{ llm?.enabled ? '仅限合成工单。保存后将调用在线模型。' : '当前模型未连接。' }}</p>
+          <p v-else class="fine">保存后将自动为全部 {{ profiles.length }} 位在册专工（#1/#2 与 #3/#4 机组）计算初筛分，并自动按风险分层判断推送给谁。</p>
+          <div v-if="!live" class="template-bar">
             <span class="fine">一键填演示样例：</span>
-            <button v-for="tpl in DEMO_TEMPLATES" :key="tpl.label" type="button" class="tpl-btn" @click="applyTemplate(tpl)">{{ tpl.label }}</button>
+            <button v-for="tpl in (recording ? routeSamples : DEMO_TEMPLATES)" :key="tpl.label" type="button" class="tpl-btn" @click="applyTemplate(tpl)">{{ tpl.label }}</button>
           </div>
           <label>工单标题<input v-model="form.title" required maxlength="500" placeholder="例如：#1机汽轮机房内高厂变母线桥架接头测温偏高" /></label>
           <label>工单正文<textarea v-model="form.content" maxlength="20000" rows="4" placeholder="填写设备、异常现象等原始信息"></textarea></label>
@@ -1178,7 +1243,7 @@ onUnmounted(() => clearInterval(alertTimer))
           </div>
           <label class="auto-check">
             <input type="checkbox" v-model="form.autoDispatch" />
-            <span>保存后自动按「按风险分层」派审（绿灯免调，疑点自动调用智能体）</span>
+            <span>按风险分层自动派审（绿道不追加整单模型复核）</span>
           </label>
         </template>
         <template v-else>
@@ -1189,6 +1254,7 @@ onUnmounted(() => clearInterval(alertTimer))
           <label>{{ modalKind === 'correct' ? '修改理由（必填）' : '确认备注（选填）' }}<textarea v-model="form.comment" :required="modalKind === 'correct'" maxlength="2000" rows="3"></textarea></label>
         </template>
         <p v-if="modalError" class="message error" role="alert">{{ modalError }}</p>
+        <p v-if="autoStatus" aria-live="polite">{{ autoStatus }}</p>
         <div class="modal-actions"><button type="button" @click="modal.close()" :disabled="busy">取消</button><button class="primary" type="submit" :disabled="busy">{{ busy ? '正在处理…' : modalKind === 'create' ? (form.autoDispatch ? '保存并自动派审' : '保存并预测') : modalKind === 'confirm' ? '确认并保存' : '保存修改' }}</button></div>
       </form>
     </dialog>

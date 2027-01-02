@@ -4,6 +4,8 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Query
 
 from api.auth import require_roles
+from api.review_stream import stream_review
+from core.review_events import current_sink
 from api.context import AppContext
 from api.schemas import (
     AgentBatchInput,
@@ -205,13 +207,18 @@ def build_router(ctx: AppContext) -> APIRouter:
     def dispatch_review(event_id: str, body: DispatchReviewInput | None = None):
         return run_dispatch(event_id, understanding=body.understanding if body else None)
 
-    def run_multi_agent(event_id: str, *, mode: str = "multi_tiered", understanding: dict | None = None) -> dict:
+    def run_multi_agent(event_id: str, *, mode: str = "multi_tiered", understanding: dict | None = None,
+                        events: list | None = None) -> dict:
         from core.agent_orchestrator import MultiAgentDispatchOrchestrator, classify_lane, dispatch_prediction, rule_only
         order = ctx.find_order(event_id)
         latest, users = ctx.dispatch_users(event_id)
         prediction = ctx.apply_understanding(order, dispatch_prediction(latest.values(), order), understanding)
         defect = ((prediction or {}).get("defect_review") or {}).get("status", order.get("defect_status"))
-        lane = classify_lane(order, prediction, users)["lane"]
+        lane_info = classify_lane(order, prediction, users)
+        lane = lane_info["lane"]
+        publish = current_sink()
+        if publish:
+            publish("lane", **lane_info)
         needs_llm = not rule_only(mode, lane, defect)
         if needs_llm and (off := ctx.agent_unavailable("多智能体协作审核")):
             return off
@@ -221,6 +228,8 @@ def build_router(ctx: AppContext) -> APIRouter:
         def persist_alert(handoff):
             nonlocal early_id
             early_id = ctx.store.save_dispatch_run(event_id, handoff)["run_id"]
+            if publish:
+                publish("escalation", lane="red", reasons=handoff["orchestration"]["lane_reasons"])
 
         out = MultiAgentDispatchOrchestrator(ctx.analyzer.config, mode=mode).run(
             order,
@@ -232,13 +241,22 @@ def build_router(ctx: AppContext) -> APIRouter:
             tags_by_event=ctx.store.latest_tags_by_event,
             on_escalation=persist_alert,
         )
+        if events is not None:
+            out["review_events"] = list(events)
+            analyses = [p["analysis"] for p in latest.values() if p.get("analysis")]
+            # Retain the actual initial pass, not the last member's cache hit.
+            initial = next((a for a in analyses if not a.get("cached")), analyses[0] if analyses else {})
+            out["intake"] = {k: initial[k] for k in ("status", "model", "usage", "duration_ms", "cached") if k in initial}
         saved = ctx.store.save_dispatch_run(event_id, out, replace_pending_id=early_id)
         return include_pending(saved or ctx.store.latest_dispatch_run(event_id))
 
     @router.post("/orders/{event_id}/multi-agent-review", tags=["审核助手"],
                  summary="工单协作审核，可选择分层、全量岗位专家或整单主审加独立校验")
-    def multi_agent_review(event_id: str, body: MultiAgentReviewInput | None = None):
+    def multi_agent_review(event_id: str, body: MultiAgentReviewInput | None = None, stream: bool = False):
         cfg = body or MultiAgentReviewInput()
+        if stream:
+            return stream_review(lambda events: run_multi_agent(
+                event_id, mode=cfg.mode, understanding=cfg.understanding, events=events))
         return run_multi_agent(event_id, mode=cfg.mode, understanding=cfg.understanding)
 
     @router.post("/orders/{event_id}/emergency-confirm", tags=["审核助手"],
